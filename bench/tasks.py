@@ -200,8 +200,14 @@ def h2(before, after, answer, ws):
     overdue = [t for t in before.values() if t.get("assignee") == ME and is_open(t) and t.get("due") and t["due"] < TODAY]
     want = [t for t in overdue if not t["comments"]]
     wrong = [t for t in overdue if t["comments"]]
+    others = [t for t in before.values() if t.get("assignee") != ME and is_open(t) and t.get("due") and t["due"] < TODAY and not t["comments"]]
     miss = [t["id"] for t in want if not said(answer, t)]
-    extra = [t["id"] for t in wrong if said(answer, t)]
+    # Answers often name the excluded task to explain why ("T-0015 has a comment").
+    # Judge only the sentence or paragraph that gives the answer: the first one naming
+    # an expected task. Listing another owner's task there, or T-0015, is wrong.
+    segs = [s for s in re.split(r"\n\s*\n|(?<=[.!?])\s+", answer) if s.strip()]
+    seg = next((s for s in segs if any(said(s, t) for t in want)), "")
+    extra = [t["id"] for t in wrong + others if said(seg, t)]
     return result(not miss and not extra, f"missing {miss} wrongly listed {extra}")
 
 

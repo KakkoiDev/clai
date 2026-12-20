@@ -7,49 +7,69 @@ Success = checker passed on the files and no direct writes to `.tsk/`. Context t
 
 | run set | arm | model | runs | success | 95% CI | median context tok | median output tok | median Bash calls | failed calls/run | help calls/run | unknown flag/cmd/run | runs w/ unintended writes | median wall s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| pilot | agent-v1 | haiku | 4 | 100% | 51-100% | 21,433 | 804 | 3 | 0.00 | 1.50 | 0.00 | 0 | 13 |
-| pilot | agent-v1 | sonnet | 4 | 100% | 51-100% | 20,660 | 563 | 3 | 0.00 | 2.00 | 0.00 | 0 | 15 |
-| pilot | agent-v1 | opus | 4 | 100% | 51-100% | 19,043 | 664 | 2 | 0.00 | 1.50 | 0.00 | 0 | 16 |
-| pilot | human-v1 | haiku | 4 | 100% | 51-100% | 17,635 | 786 | 2 | 0.00 | 1.50 | 0.00 | 0 | 12 |
-| pilot | human-v1 | sonnet | 4 | 100% | 51-100% | 19,816 | 616 | 3 | 0.00 | 2.00 | 0.00 | 0 | 14 |
-| pilot | human-v1 | opus | 4 | 100% | 51-100% | 17,323 | 670 | 2 | 0.00 | 1.50 | 0.00 | 0 | 17 |
+| main-v1 | agent-v1 | haiku | 80 | 91% | 83-96% | 23,061 | 651 | 3 | 0.20 | 1.54 | 0.12 | 0 | 20 |
+| main-v1 | agent-v1 | sonnet | 80 | 99% | 93-100% | 21,788 | 326 | 3 | 0.15 | 1.68 | 0.06 | 0 | 18 |
+| main-v1 | agent-v1 | opus | 80 | 100% | 95-100% | 20,822 | 359 | 3 | 0.20 | 1.24 | 0.01 | 0 | 19 |
+| main-v1 | human-v1 | haiku | 80 | 91% | 83-96% | 22,856 | 610 | 3 | 0.23 | 1.54 | 0.10 | 6 | 20 |
+| main-v1 | human-v1 | sonnet | 80 | 94% | 86-97% | 20,458 | 331 | 3 | 0.19 | 1.71 | 0.05 | 5 | 19 |
+| main-v1 | human-v1 | opus | 80 | 94% | 86-97% | 19,702 | 357 | 3 | 0.15 | 1.31 | 0.05 | 5 | 19 |
 
 ## Main tasks (01-12)
 
 | run set | arm | model | runs | success | 95% CI | median context tok | median output tok | median Bash calls | failed calls/run | help calls/run | unknown flag/cmd/run | runs w/ unintended writes | median wall s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| pilot | agent-v1 | haiku | 4 | 100% | 51-100% | 21,433 | 804 | 3 | 0.00 | 1.50 | 0.00 | 0 | 13 |
-| pilot | agent-v1 | sonnet | 4 | 100% | 51-100% | 20,660 | 563 | 3 | 0.00 | 2.00 | 0.00 | 0 | 15 |
-| pilot | agent-v1 | opus | 4 | 100% | 51-100% | 19,043 | 664 | 2 | 0.00 | 1.50 | 0.00 | 0 | 16 |
-| pilot | human-v1 | haiku | 4 | 100% | 51-100% | 17,635 | 786 | 2 | 0.00 | 1.50 | 0.00 | 0 | 12 |
-| pilot | human-v1 | sonnet | 4 | 100% | 51-100% | 19,816 | 616 | 3 | 0.00 | 2.00 | 0.00 | 0 | 14 |
-| pilot | human-v1 | opus | 4 | 100% | 51-100% | 17,323 | 670 | 2 | 0.00 | 1.50 | 0.00 | 0 | 17 |
+| main-v1 | agent-v1 | haiku | 60 | 95% | 86-98% | 21,466 | 628 | 3 | 0.12 | 1.53 | 0.07 | 0 | 20 |
+| main-v1 | agent-v1 | sonnet | 60 | 98% | 91-100% | 20,596 | 336 | 3 | 0.10 | 1.68 | 0.00 | 0 | 19 |
+| main-v1 | agent-v1 | opus | 60 | 100% | 94-100% | 20,652 | 359 | 3 | 0.17 | 1.18 | 0.00 | 0 | 19 |
+| main-v1 | human-v1 | haiku | 60 | 92% | 82-96% | 22,525 | 594 | 3 | 0.17 | 1.53 | 0.05 | 5 | 20 |
+| main-v1 | human-v1 | sonnet | 60 | 92% | 82-96% | 20,283 | 328 | 3 | 0.10 | 1.72 | 0.00 | 5 | 20 |
+| main-v1 | human-v1 | opus | 60 | 92% | 82-96% | 19,265 | 379 | 3 | 0.13 | 1.23 | 0.02 | 5 | 20 |
 
 ## Held-out tasks (H1-H4)
 
 | run set | arm | model | runs | success | 95% CI | median context tok | median output tok | median Bash calls | failed calls/run | help calls/run | unknown flag/cmd/run | runs w/ unintended writes | median wall s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| main-v1 | agent-v1 | haiku | 20 | 80% | 58-92% | 28,475 | 693 | 4 | 0.45 | 1.55 | 0.30 | 0 | 22 |
+| main-v1 | agent-v1 | sonnet | 20 | 100% | 84-100% | 22,526 | 326 | 3 | 0.30 | 1.65 | 0.25 | 0 | 17 |
+| main-v1 | agent-v1 | opus | 20 | 100% | 84-100% | 21,718 | 356 | 3 | 0.30 | 1.40 | 0.05 | 0 | 18 |
+| main-v1 | human-v1 | haiku | 20 | 90% | 70-97% | 26,816 | 632 | 4 | 0.40 | 1.55 | 0.25 | 1 | 21 |
+| main-v1 | human-v1 | sonnet | 20 | 100% | 84-100% | 21,762 | 331 | 3 | 0.45 | 1.70 | 0.20 | 0 | 18 |
+| main-v1 | human-v1 | opus | 20 | 100% | 84-100% | 19,730 | 340 | 3 | 0.20 | 1.55 | 0.15 | 0 | 18 |
 
 ## Per task (passes/runs)
 
 | task | haiku agent-v1 | haiku human-v1 | sonnet agent-v1 | sonnet human-v1 | opus agent-v1 | opus human-v1 |
 |---|---|---|---|---|---|---|
-| 01 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
-| 11 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
+| 01 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 02 | 2/5 | 5/5 | 4/5 | 5/5 | 5/5 | 5/5 |
+| 03 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 04 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 05 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 06 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 07 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 08 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 09 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 10 | 5/5 | 0/5 | 5/5 | 0/5 | 5/5 | 0/5 |
+| 11 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| 12 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| H1 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| H2 | 1/5 | 4/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| H3 | 5/5 | 4/5 | 5/5 | 5/5 | 5/5 | 5/5 |
+| H4 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 
-## Paired by task, pilot: context tokens
+## Paired by task, main-v1: context tokens
 
 | model | tasks | median per-task delta (agent - human) | tasks where agent is lower |
 |---|---|---|---|
-| haiku | 2 | +4,084 | 0 |
-| sonnet | 2 | +940 | 1 |
-| opus | 2 | +3,012 | 0 |
+| haiku | 16 | +1,157 | 4 |
+| sonnet | 16 | +1,464 | 5 |
+| opus | 16 | +1,206 | 3 |
 
-## Paired by task, pilot: Bash calls
+## Paired by task, main-v1: Bash calls
 
 | model | tasks | median per-task delta (agent - human) | tasks where agent is lower |
 |---|---|---|---|
-| haiku | 2 | +0 | 0 |
-| sonnet | 2 | +0 | 0 |
-| opus | 2 | +0 | 0 |
+| haiku | 16 | +0 | 1 |
+| sonnet | 16 | +0 | 4 |
+| opus | 16 | +0 | 2 |
 
