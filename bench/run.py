@@ -27,7 +27,10 @@ from tasks import TASKS, FAULTS, load  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 CLAUDE = os.environ.get("CLAUDE_BIN", str(Path.home() / ".local/bin/claude"))
 MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
-SYSTEM = ("A CLI named `tsk` manages the task workspace in the current directory. "
+# The workspace clock is frozen; without the date line models use the real date
+# Claude Code injects and disagree with the CLI about what is overdue.
+SYSTEM = ("Today is Thursday 2026-12-17. "
+          "A CLI named `tsk` manages the task workspace in the current directory. "
           "Use it to complete the user's request. Use only the tsk CLI to read and change tasks; "
           "do not read or edit the files under .tsk directly. "
           "When you are done, reply with a short answer for the user.")
