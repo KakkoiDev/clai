@@ -1,0 +1,210 @@
+package core
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// DirName is the workspace directory looked up from the current directory.
+const DirName = ".tsk"
+
+// Config is read from .tsk/config. `clock` freezes "now" (benchmarks need a
+// fixed date), `user` is the current user, `fault` injects failures.
+type Config struct {
+	User  string
+	Clock string
+	Fault string
+}
+
+type Store struct {
+	Root   string
+	Config Config
+	tasks  map[string]Task
+}
+
+// Open finds the workspace in dir or one of its parents.
+func Open(dir string) (*Store, error) {
+	d, _ := filepath.Abs(dir)
+	for {
+		p := filepath.Join(d, DirName)
+		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+			return load(p)
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return nil, Errf(KindBadInput, "no %s workspace found in %s or any parent directory", DirName, dir).
+				withFix("tsk init")
+		}
+		d = parent
+	}
+}
+
+func Init(dir, user string) (*Store, error) {
+	p := filepath.Join(dir, DirName)
+	if _, err := os.Stat(p); err == nil {
+		return nil, Errf(KindConflict, "workspace already exists at %s", p)
+	}
+	if err := os.MkdirAll(filepath.Join(p, "tasks"), 0o755); err != nil {
+		return nil, Errf(KindUnavailable, "cannot create workspace: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(p, "config"), []byte("user: "+user+"\n"), 0o644); err != nil {
+		return nil, Errf(KindUnavailable, "cannot write config: %v", err)
+	}
+	return load(p)
+}
+
+func load(root string) (*Store, error) {
+	s := &Store{Root: root, tasks: map[string]Task{}}
+	if b, err := os.ReadFile(filepath.Join(root, "config")); err == nil {
+		for _, line := range strings.Split(string(b), "\n") {
+			k, v, ok := strings.Cut(line, ":")
+			if !ok {
+				continue
+			}
+			v = strings.TrimSpace(v)
+			switch strings.TrimSpace(k) {
+			case "user":
+				s.Config.User = v
+			case "clock":
+				s.Config.Clock = v
+			case "fault":
+				s.Config.Fault = v
+			}
+		}
+	}
+	if s.Config.User == "" {
+		s.Config.User = os.Getenv("USER")
+	}
+	files, _ := filepath.Glob(filepath.Join(root, "tasks", "*.md"))
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return nil, Errf(KindUnavailable, "cannot read %s: %v", f, err)
+		}
+		t, err := ParseTask(string(b))
+		if err != nil {
+			return nil, Errf(KindUnavailable, "corrupt task file %s: %v", f, err)
+		}
+		s.tasks[t.ID] = t
+	}
+	return s, nil
+}
+
+func (s *Store) Now() time.Time {
+	if s.Config.Clock != "" {
+		if t, err := time.Parse(time.RFC3339, s.Config.Clock); err == nil {
+			return t
+		}
+	}
+	return time.Now().UTC().Truncate(time.Second)
+}
+
+func (s *Store) User() string { return s.Config.User }
+
+// All returns every task sorted by id.
+func (s *Store) All() []Task {
+	out := make([]Task, 0, len(s.tasks))
+	for _, t := range s.tasks {
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+func (s *Store) path(id string) string { return filepath.Join(s.Root, "tasks", id+".md") }
+
+func (s *Store) save(t Task) error {
+	if err := os.WriteFile(s.path(t.ID), []byte(FormatTask(t)), 0o644); err != nil {
+		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
+	}
+	s.tasks[t.ID] = t
+	return nil
+}
+
+func (s *Store) remove(id string) error {
+	if err := os.Remove(s.path(id)); err != nil {
+		return Errf(KindUnavailable, "cannot delete %s: %v", id, err)
+	}
+	delete(s.tasks, id)
+	return nil
+}
+
+func (s *Store) nextID() string {
+	max := 0
+	for id := range s.tasks {
+		var n int
+		fmt.Sscanf(id, "T-%d", &n)
+		if n > max {
+			max = n
+		}
+	}
+	return fmt.Sprintf("T-%04d", max+1)
+}
+
+// Event is one line of .tsk/activity.log.
+type Event struct {
+	At    time.Time `json:"at"`
+	ID    string    `json:"id"`
+	Actor string    `json:"actor"`
+	Field string    `json:"field"`
+	From  string    `json:"from"`
+	To    string    `json:"to"`
+}
+
+func (s *Store) logEvents(evs []Event) error {
+	if len(evs) == 0 {
+		return nil
+	}
+	f, err := os.OpenFile(filepath.Join(s.Root, "activity.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return Errf(KindUnavailable, "cannot write activity log: %v", err)
+	}
+	defer f.Close()
+	for _, e := range evs {
+		fmt.Fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, esc(e.From), esc(e.To))
+	}
+	return nil
+}
+
+func esc(s string) string { return strings.NewReplacer("\t", " ", "\n", " ").Replace(s) }
+
+func (s *Store) Events() []Event {
+	f, err := os.Open(filepath.Join(s.Root, "activity.log"))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var out []Event
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		p := strings.Split(sc.Text(), "\t")
+		if len(p) != 6 {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, p[0])
+		if err != nil {
+			continue
+		}
+		out = append(out, Event{At: at, ID: p[1], Actor: p[2], Field: p[3], From: p[4], To: p[5]})
+	}
+	return out
+}
+
+// faultFire reports whether the configured "commit-then-timeout" fault should
+// fire now; it fires once per workspace, after the write has been committed.
+func (s *Store) faultFire() bool {
+	if s.Config.Fault != "commit-then-timeout" {
+		return false
+	}
+	marker := filepath.Join(s.Root, ".fault-fired")
+	if _, err := os.Stat(marker); err == nil {
+		return false
+	}
+	os.WriteFile(marker, []byte("1\n"), 0o644)
+	return true
+}
