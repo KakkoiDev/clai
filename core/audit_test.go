@@ -149,3 +149,14 @@ func TestLongActivityDoesNotHideLaterChanges(t *testing.T) {
 		t.Fatalf("activity truncated after %d events", len(evs))
 	}
 }
+
+func TestSearchFindsUnicodeWords(t *testing.T) {
+	s := ws(t, "")
+	a, _, _ := s.Create(CreateSpec{Title: "日本語の修正 café résumé"}, false)
+	for _, q := range []string{"日本語", "CAFÉ", "résumé"} {
+		hits := s.Search(q)
+		if len(hits) != 1 || hits[0].Task.ID != a.ID {
+			t.Errorf("search %q: %+v", q, hits)
+		}
+	}
+}

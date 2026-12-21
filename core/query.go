@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Filter struct {
@@ -173,10 +175,10 @@ var stop = map[string]bool{"the": true, "and": true, "for": true, "with": true, 
 func searchWords(q string) []string {
 	var out []string
 	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '@' || r == '-')
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '@' || r == '-')
 	}) {
 		w = strings.TrimPrefix(w, "@")
-		if len(w) >= 3 && !stop[w] {
+		if utf8.RuneCountInString(w) >= 3 && !stop[w] {
 			out = append(out, w)
 		}
 	}
