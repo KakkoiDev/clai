@@ -370,6 +370,10 @@ func (a *app) emit(v any) int {
 		b, _ := json.Marshal(v)
 		var data any
 		json.Unmarshal(b, &data)
+		if unknown, known := unknownFields(a.p.Str("jq"), data); len(unknown) > 0 {
+			a.notice(map[string]any{"unknown_fields": unknown, "fields": known,
+				"message": "these fields are absent from the objects at a checked path; --jq reads missing fields as null"})
+		}
 		iter := a.jq.RunWithContext(context.Background(), data)
 		enc := json.NewEncoder(a.out)
 		for {
@@ -392,6 +396,108 @@ func (a *app) emit(v any) int {
 	enc.SetIndent("", "  ")
 	enc.Encode(v)
 	return exitOK
+}
+
+// unknownFields conservatively checks direct field paths, pipes and object projections.
+// Unsupported jq constructs are skipped: this is advisory, never a schema error.
+func unknownFields(expr string, data any) (unknown, known []string) {
+	q, err := gojq.Parse(expr)
+	if err != nil {
+		return
+	}
+	missing, keys := map[string]bool{}, map[string]bool{}
+	var visit func(*gojq.Query, []any) []any
+	field := func(in []any, name string) []any {
+		out := []any{}
+		found, objects := false, false
+		for _, v := range in {
+			if m, ok := v.(map[string]any); ok {
+				objects = true
+				for k := range m {
+					keys[k] = true
+				}
+				if x, ok := m[name]; ok {
+					found = true
+					out = append(out, x)
+				}
+			}
+		}
+		if objects && !found {
+			missing[name] = true
+		}
+		return out
+	}
+	visit = func(q *gojq.Query, in []any) []any {
+		if q == nil {
+			return nil
+		}
+		if q.Op == gojq.OpPipe {
+			return visit(q.Right, visit(q.Left, in))
+		}
+		if q.Op == gojq.OpComma || q.Op == gojq.OpAlt {
+			return append(visit(q.Left, in), visit(q.Right, in)...)
+		}
+		t := q.Term
+		if t == nil {
+			return nil
+		}
+		out := in
+		switch t.Type {
+		case gojq.TermTypeIdentity:
+		case gojq.TermTypeIndex:
+			if t.Index.Name == "" {
+				return nil
+			}
+			out = field(out, t.Index.Name)
+		case gojq.TermTypeQuery:
+			out = visit(t.Query, in)
+		case gojq.TermTypeObject:
+			out = nil
+			for _, v := range in {
+				obj := map[string]any{}
+				for _, kv := range t.Object.KeyVals {
+					if kv.Key == "" {
+						continue
+					}
+					vals := visit(kv.Val, []any{v})
+					if len(vals) > 0 {
+						obj[kv.Key] = vals[0]
+					}
+				}
+				out = append(out, obj)
+			}
+		default:
+			return nil
+		}
+		for _, suffix := range t.SuffixList {
+			switch {
+			case suffix.Index != nil && suffix.Index.Name != "":
+				out = field(out, suffix.Index.Name)
+			case suffix.Iter:
+				next := []any{}
+				for _, v := range out {
+					if xs, ok := v.([]any); ok {
+						next = append(next, xs...)
+					}
+				}
+				out = next
+			case suffix.Optional:
+			default:
+				return nil
+			}
+		}
+		return out
+	}
+	visit(q, []any{data})
+	for k := range missing {
+		unknown = append(unknown, k)
+	}
+	for k := range keys {
+		known = append(known, k)
+	}
+	sort.Strings(unknown)
+	sort.Strings(known)
+	return
 }
 
 // lines renders a list one element per line, and a listPage as its header
