@@ -951,6 +951,8 @@ func (a *app) activity() int {
 type mentionFix struct {
 	lean
 	Mentioned []string `json:"mentioned"`
+	Body      []string `json:"mentioned_in_body"`
+	Comments  []string `json:"mentioned_in_comments"`
 	Fix       []string `json:"fix"`
 }
 
@@ -968,9 +970,14 @@ func (a *app) triage() int {
 		if len(m) == 0 || !t.Open() {
 			continue
 		}
-		mf := mentionFix{lean: toLean(t), Mentioned: m}
+		body := (core.Task{Body: t.Body}).Mentions()
+		comments := (core.Task{Comments: t.Comments}).Mentions()
+		mf := mentionFix{lean: toLean(t), Mentioned: m, Body: body, Comments: comments}
 		if len(m) == 1 {
 			mf.Fix = []string{fmt.Sprintf("tsk assign %s %s", m[0], t.ID)}
+			if len(body) > 0 && len(comments) == 0 {
+				mf.Fix = []string{fmt.Sprintf("tsk show %s  (mentioned only in description: confirm ownership before assigning)", t.ID)}
+			}
 		} else {
 			mf.Fix = []string{fmt.Sprintf("tsk show %s  (several people mentioned: pick one)", t.ID)}
 		}
