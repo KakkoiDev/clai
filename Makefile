@@ -1,0 +1,18 @@
+# bin/human/tsk and bin/agent/tsk share one core; same binary name, separate PATHs.
+# VERSION names a CLI iteration: make human agent VERSION=v2 -> bin/human-v2/tsk, bin/agent-v2/tsk
+VERSION ?= v1
+
+.PHONY: all test human agent seed
+all: human agent seed
+
+human:
+	go build -o bin/human$(if $(filter v1,$(VERSION)),,-$(VERSION))/tsk ./cmd/tsk-human
+
+agent:
+	go build -o bin/agent$(if $(filter v1,$(VERSION)),,-$(VERSION))/tsk ./cmd/tsk-agent
+
+seed:
+	go build -o bin/tsk-seed ./cmd/tsk-seed
+
+test:
+	go vet ./... && go test ./...
