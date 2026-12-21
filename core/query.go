@@ -276,7 +276,11 @@ func (s *Store) Activity(since *time.Time, assignee, id string) ([]Event, error)
 		}
 		if assignee != "" {
 			t, ok := s.tasks[e.ID]
-			if !ok || !strings.EqualFold(t.Assignee, assignee) {
+			want := assignee
+			if want == "none" {
+				want = ""
+			}
+			if !ok || !strings.EqualFold(t.Assignee, want) {
 				continue
 			}
 		}

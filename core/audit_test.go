@@ -92,3 +92,29 @@ func TestStaleWriterCannotResurrectDeletedTask(t *testing.T) {
 		t.Fatalf("stale comment recreated deleted task: %v", err)
 	}
 }
+
+func TestCreateNoneIsUnassignedAndActivityCanFilterIt(t *testing.T) {
+	s := ws(t, "")
+	a, _, err := s.Create(CreateSpec{Title: "Unassigned", Assignee: "none"}, false)
+	if err != nil || a.Assignee != "" {
+		t.Fatalf("none stored as a username: %+v %v", a, err)
+	}
+	got, err := s.Query(Filter{Assignee: "none"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("unassigned query: %+v %v", got, err)
+	}
+	evs, err := s.Activity(nil, "none", "")
+	if err != nil || len(evs) != 1 || evs[0].ID != a.ID {
+		t.Fatalf("unassigned activity: %+v %v", evs, err)
+	}
+}
+
+func TestUnassignedActivityIncludesOnlyUnassigned(t *testing.T) {
+	s := ws(t, "")
+	a, _, _ := s.Create(CreateSpec{Title: "Unassigned"}, false)
+	s.Create(CreateSpec{Title: "Assigned", Assignee: "sora"}, false)
+	evs, err := s.Activity(nil, "none", "")
+	if err != nil || len(evs) != 1 || evs[0].ID != a.ID {
+		t.Fatalf("unassigned activity: %+v %v", evs, err)
+	}
+}

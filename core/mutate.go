@@ -57,8 +57,12 @@ func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 		return Task{}, false, err
 	}
 	now := s.Now()
+	assignee := s.resolveUser(c.Assignee)
+	if assignee == "none" {
+		assignee = ""
+	}
 	t := Task{
-		ID: s.nextID(), Title: c.Title, Status: c.Status, Assignee: s.resolveUser(c.Assignee),
+		ID: s.nextID(), Title: c.Title, Status: c.Status, Assignee: assignee,
 		Labels: normLabels(c.Labels), Due: due, Created: now, Updated: now, Body: c.Body, Comments: []Comment{},
 	}
 	if err := s.commit(t, []Event{{At: now, ID: t.ID, Actor: s.User(), Field: "created", To: t.Title}}); err != nil {
