@@ -76,8 +76,16 @@ func TestListOneTaskPerLine(t *testing.T) {
 	}
 }
 
+// feat compiles in only the named v3 changes for one test.
+func feat(t *testing.T, f string) {
+	old := Features
+	Features = f
+	t.Cleanup(func() { Features = old })
+}
+
 // zsh does not split `$ids`: one argument holds every id.
 func TestIDsInOneArgument(t *testing.T) {
+	feat(t, "")
 	dir := testws.New(t, 3)
 	if _, e, code := run(t, dir, "archive", "T-0001 T-0002\nT-0003"); code != 0 {
 		t.Fatalf("code %d: %s", code, e)
@@ -264,5 +272,113 @@ func TestDryRunDoesNotConsumeFault(t *testing.T) {
 	}
 	if _, _, code := run(t, dir, "comment", "T-0001", "x"); code != 5 {
 		t.Fatalf("real write after preview: code %d, want 5 (timeout)", code)
+	}
+}
+
+// With no v3 change compiled in, the binary behaves as v2.
+func TestFeaturesOffIsV2(t *testing.T) {
+	feat(t, "")
+	dir := testws.New(t, 3)
+	if _, _, code := run(t, dir, "guide"); code != 1 {
+		t.Fatalf("guide exists with features off")
+	}
+	for _, w := range []string{"guide", "gide"} {
+		if _, e, _ := run(t, dir, w); strings.Contains(e, "did_you_mean") {
+			t.Fatalf("%s suggests a command that is compiled out: %s", w, e)
+		}
+	}
+	if help, _, _ := run(t, dir); strings.Contains(help, "guide") {
+		t.Fatalf("help mentions guide:\n%s", help)
+	}
+	if out, _, _ := run(t, dir, "list"); lastLine(out) != "]}" {
+		t.Fatalf("list tail %q", lastLine(out))
+	}
+	if out, _, _ := run(t, dir, "search", "task"); !strings.HasPrefix(out, "[") {
+		t.Fatalf("search not a bare array: %s", out)
+	}
+	if out, _, _ := run(t, dir, "activity"); !strings.HasPrefix(out, "[") {
+		t.Fatalf("activity not a bare array: %s", out)
+	}
+	if _, _, code := run(t, dir, "update", "T-0001", "--status", "doing", "--dry-run"); code != 1 {
+		t.Fatalf("update accepts --dry-run with features off")
+	}
+	if out, _, _ := run(t, dir, "bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--dry-run"); !strings.Contains(out, `"would_update"`) {
+		t.Fatalf("bulk dry run not v2: %s", out)
+	}
+	if _, e, code := run(t, dir, "archive", "T-0001", "T-0002"); code != 0 {
+		t.Fatalf("multi-id archive refused: %s", e)
+	}
+}
+
+// Each change can be compiled in alone.
+func TestFeaturesOneAtATime(t *testing.T) {
+	dir := testws.New(t, 3)
+	feat(t, "guide")
+	g, _, code := run(t, dir, "guide")
+	if code != 0 {
+		t.Fatal("guide off with Features=guide")
+	}
+	if strings.Contains(g, "to any write") || strings.Contains(g, "last line") || strings.Contains(g, "need --yes") {
+		t.Fatalf("guide-only build teaches features it lacks:\n%s", g)
+	}
+	for _, l := range strings.Split(g, "\n") {
+		if strings.Contains(l, "--dry-run") && !strings.Contains(l, "tsk bulk") {
+			t.Fatalf("guide-only build teaches --dry-run outside bulk: %q", l)
+		}
+	}
+	feat(t, "all")
+	if g, _, _ := run(t, dir, "guide"); !strings.Contains(g, "need --yes") || !strings.Contains(g, "last line") {
+		t.Fatalf("full guide lacks confirm or end notes:\n%s", g)
+	}
+	feat(t, "guide")
+	if out, _, _ := run(t, dir, "list"); lastLine(out) != "]}" {
+		t.Fatal("end on with Features=guide")
+	}
+	feat(t, "end")
+	if out, _, _ := run(t, dir, "list"); !strings.Contains(lastLine(out), `"end"`) {
+		t.Fatal("end off with Features=end")
+	}
+	if _, _, code := run(t, dir, "update", "T-0001", "--status", "doing", "--dry-run"); code != 1 {
+		t.Fatal("dryrun on with Features=end")
+	}
+	feat(t, "dryrun")
+	if out, _, code := run(t, dir, "update", "T-0001", "--status", "doing", "--dry-run"); code != 0 || !strings.Contains(out, `"dry_run":true`) {
+		t.Fatal("dryrun off with Features=dryrun")
+	}
+	if _, _, code := run(t, dir, "guide"); code != 1 {
+		t.Fatal("guide on with Features=dryrun")
+	}
+}
+
+// v3 confirm: a write that touches several tasks echoes them and writes nothing until --yes.
+func TestConfirmBeforeMultiTaskWrite(t *testing.T) {
+	feat(t, "confirm")
+	dir := testws.New(t, 3)
+	before := snapshot(t, dir)
+	for _, argv := range [][]string{
+		{"archive", "T-0001", "T-0002"},
+		{"move", "done", "T-0001 T-0002"},
+		{"assign", "yui", "T-0001", "T-0003"},
+		{"bulk", "update", "--assignee", "sora", "--set-status", "blocked"},
+	} {
+		_, e, code := run(t, dir, argv...)
+		if code != 1 || !strings.Contains(e, "--yes") || !strings.Contains(e, "T-0001") {
+			t.Fatalf("%v: code %d stderr %s", argv, code, e)
+		}
+	}
+	after := snapshot(t, dir)
+	for p, b := range before {
+		if after[p] != b {
+			t.Fatalf("%s changed without --yes", p)
+		}
+	}
+	if _, e, code := run(t, dir, "archive", "T-0001"); code != 0 {
+		t.Fatalf("single-task write needs confirm: %s", e)
+	}
+	if _, e, code := run(t, dir, "move", "done", "T-0002", "T-0003", "--yes"); code != 0 || testws.Get(t, dir, "T-0003").Status != "done" {
+		t.Fatalf("--yes refused: %s", e)
+	}
+	if _, e, code := run(t, dir, "bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--yes"); code != 0 {
+		t.Fatalf("bulk --yes refused: %s", e)
 	}
 }

@@ -62,6 +62,22 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, or all.
+// Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
+var Features = "all"
+
+func on(f string) bool {
+	if Features == "all" {
+		return true
+	}
+	for _, x := range strings.Split(Features, ",") {
+		if x == f {
+			return true
+		}
+	}
+	return false
+}
+
 // writes are the commands that accept --dry-run: the store records the events instead of writing.
 var writes = map[string]bool{"create": true, "update": true, "move": true, "assign": true, "comment": true,
 	"archive": true, "unarchive": true, "delete": true, "bulk": true}
@@ -71,7 +87,7 @@ var dryRunFlag = args.Flag{Name: "dry-run", Bool: true, Aliases: []string{"previ
 // flagsFor is the command's own flags, --dry-run on writes, and the global flags.
 func flagsFor(c *spec.Command) []args.Flag {
 	fl := append([]args.Flag{}, c.Flags...)
-	if writes[c.Name] && c.Name != "bulk" {
+	if on("dryrun") && writes[c.Name] && c.Name != "bulk" {
 		fl = append(fl, dryRunFlag)
 	}
 	return append(fl, globalFlags...)
@@ -151,9 +167,18 @@ func (a *app) run(argv []string) (code int) {
 	}
 	name := argv[0]
 	cmd, ok := spec.Lookup(name, true)
+	if ok && cmd.Name == "guide" && !on("guide") {
+		ok = false
+	}
 	if !ok {
+		names := []string{}
+		for _, n := range spec.Names(true) {
+			if n != "guide" || on("guide") {
+				names = append(names, n)
+			}
+		}
 		return a.errOut(core.KindBadInput, fmt.Sprintf("unknown command %q", name),
-			[]string{"tsk help", "tsk docs agents"}, args.Closest(name, spec.Names(true), 2), nil, nil)
+			[]string{"tsk help", "tsk docs agents"}, args.Closest(name, names, 2), nil, nil)
 	}
 	a.cmd = cmd
 	p, err := args.Parse(argv[1:], flagsFor(cmd), true)
@@ -217,7 +242,7 @@ func (a *app) run(argv []string) (code int) {
 		return exitOK
 	}
 	if cmd.Name == "guide" {
-		fmt.Fprint(a.out, guide)
+		fmt.Fprint(a.out, guideText())
 		return exitOK
 	}
 	if cmd.Name == "init" {
@@ -231,7 +256,7 @@ func (a *app) run(argv []string) (code int) {
 		return a.fail(err)
 	}
 	a.st = st
-	if writes[cmd.Name] && p.Bools["dry-run"] {
+	if on("dryrun") && writes[cmd.Name] && p.Bools["dry-run"] {
 		st.DryRun = true
 		out := a.out
 		a.out = io.Discard
@@ -539,7 +564,9 @@ func (a *app) list() int {
 	if start+len(ts) < total {
 		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
-	pg.End = endOf(total, ids(ts), pg.Next)
+	if on("end") {
+		pg.End = endOf(total, ids(ts), pg.Next)
+	}
 	return a.emit(pg)
 }
 
@@ -576,6 +603,9 @@ func (a *app) search() int {
 			}
 		}
 		out = append(out, sh)
+	}
+	if !on("end") {
+		return a.emit(out)
 	}
 	hit := []string{}
 	for _, h := range out {
@@ -637,6 +667,19 @@ func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int 
 	} else if len(pos) == 0 {
 		return a.missing("task id", fmt.Sprintf("tsk %s T-0012", a.cmd.Name))
 	}
+	if len(pos) > 1 {
+		var ts []core.Task
+		for _, id := range pos {
+			t, err := a.st.Get(id)
+			if err != nil {
+				return a.fail(err)
+			}
+			ts = append(ts, t)
+		}
+		if code, stop := a.confirmFirst(ts); stop {
+			return code
+		}
+	}
 	var done []core.Task
 	for _, id := range pos {
 		t, err := fn(id, v)
@@ -649,6 +692,16 @@ func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int 
 		done = append(done, t)
 	}
 	return a.emit(leans(done))
+}
+
+// confirmFirst stops a write that would touch several tasks until --yes, echoing the tasks it matched.
+func (a *app) confirmFirst(ts []core.Task) (int, bool) {
+	if !on("confirm") || len(ts) < 2 || a.p.Bools["yes"] || a.st.DryRun {
+		return 0, false
+	}
+	return a.errOut(core.KindConfirmation,
+		fmt.Sprintf("'%s' would change %d tasks: %s. Nothing was changed. Check that these are exactly the tasks the user asked for, then re-run with --yes", a.cmdLine(), len(ts), strings.Join(ids(ts), " ")),
+		[]string{a.cmdLine() + " --yes"}, nil, ts, nil), true
 }
 
 func ids(ts []core.Task) []string {
@@ -722,7 +775,7 @@ func (a *app) activity() int {
 		more = a.cmdLine() + " --all"
 		a.notice(map[string]any{"incomplete": true, "returned": limit, "total": total, "all": "add --all to get every change; this page holds the latest ones"})
 	}
-	if a.format == "table" {
+	if a.format == "table" || !on("end") {
 		return a.emit(evs)
 	}
 	eid := []string{}
@@ -869,6 +922,12 @@ func (a *app) bulk() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	if !on("dryrun") && a.p.Bools["dry-run"] {
+		return a.emit(map[string]any{"dry_run": true, "would_update": leans(ts)})
+	}
+	if code, stop := a.confirmFirst(ts); stop {
+		return code
+	}
 	var done []core.Task
 	for _, t := range ts {
 		u, err := a.st.Update(t.ID, patch)
@@ -943,7 +1002,11 @@ func (a *app) raw() int {
 // --- help ---
 
 func (a *app) usage() {
-	fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. New here? Run: tsk guide\n")
+	if on("guide") {
+		fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. New here? Run: tsk guide\n")
+	} else {
+		fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. Output is JSON when piped.\n")
+	}
 	if st, err := core.Open(a.cwd); err == nil {
 		fmt.Fprintf(a.out, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
 	}
@@ -960,6 +1023,9 @@ Examples:
 Commands:
 `)
 	for _, c := range spec.Commands {
+		if c.Name == "guide" && !on("guide") {
+			continue
+		}
 		fmt.Fprintf(a.out, "  %-10s %s\n", c.Name, c.Summary)
 	}
 	fmt.Fprint(a.out, `
@@ -997,7 +1063,7 @@ Every command accepts --jq EXPR.
 
 `)
 	for _, c := range spec.Commands {
-		if c.Name == "docs" || c.Name == "help" {
+		if c.Name == "docs" || c.Name == "help" || c.Name == "guide" && !on("guide") {
 			continue
 		}
 		fmt.Fprintf(a.out, "## tsk %s %s\n%s\n", c.Name, c.Args, c.Summary)
@@ -1045,24 +1111,39 @@ func (a *app) preview() int {
 	return exitOK
 }
 
+// guideText is the cheat sheet, describing only the v3 changes compiled into this binary.
+func guideText() string {
+	total, dry, conf := "line 1 has the total", "", ""
+	if on("end") {
+		total = "the last line has total and next"
+	}
+	if on("dryrun") {
+		dry = " (add --dry-run to any write to see exactly what would change)"
+	}
+	if on("confirm") {
+		conf = " (writes on several tasks list them first and need --yes)"
+	}
+	return strings.NewReplacer("{{TOTAL}}", total, "{{DRYRUN}}", dry, "{{CONFIRM}}", conf).Replace(guide)
+}
+
 const guide = `tsk guide - common jobs, one command each. You are "me". Dates: 2026-12-24, today, tomorrow.
 Find
   tsk whoami                                  who "me" is, and today's date
-  tsk list --assignee me                      my tasks (20 max; the last line has total and next)
+  tsk list --assignee me                      my tasks (20 max; {{TOTAL}})
   tsk list --assignee me --overdue            my overdue tasks
   tsk list --status blocked --label infra -q  ids only, never cut: ids=$(tsk list ... -q)
   tsk search login page                       words in title, body and comments
   tsk show T-0012                             one task with body and comments
   tsk activity --id T-0012                    who changed what, with old values (to undo)
   tsk activity --since yesterday              every change since a date
-Change one task (add --dry-run to any write to see exactly what would change)
+Change one task{{DRYRUN}}
   tsk create "Title" --assignee me --label x --due 2026-12-24 --if-not-exists
   tsk update T-0012 --title "New title" --status blocked --due 2026-12-24
   tsk update T-0012 --add-label x --remove-label y
   tsk move done T-0012 T-0013                 status: todo, doing, blocked, done
   tsk assign yui T-0012                       (none to unassign)
   tsk comment T-0012 "text"
-Change many
+Change many{{CONFIRM}}
   tsk bulk update --assignee ren --overdue --set-assignee kenta --dry-run
   tsk move blocked $(tsk list --status doing --overdue -q)
 Remove
