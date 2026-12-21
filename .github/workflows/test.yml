@@ -16,6 +16,8 @@ jobs:
           python-version: '3.12'
       - run: go vet ./...
       - run: go test ./...
+      - run: make seed
+      - run: python3 -m unittest bench/test_tasks.py
       - run: python3 site/test_build.py
       - run: python3 site/build.py
       - run: git diff --exit-code site/data.json
