@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, manyu, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -660,8 +660,12 @@ func (a *app) update() int {
 	if len(a.p.Pos) == 0 {
 		return a.missing("task id", "tsk update T-0012 --status doing")
 	}
-	t, err := a.st.Update(a.p.Pos[0], core.Patch{Title: opt(a.p, "title"), Status: opt(a.p, "status"), Assignee: opt(a.p, "assignee"),
-		Due: opt(a.p, "due"), Body: opt(a.p, "body"), AddLabels: a.p.List("add-label"), RemoveLabels: a.p.List("remove-label")})
+	patch := core.Patch{Title: opt(a.p, "title"), Status: opt(a.p, "status"), Assignee: opt(a.p, "assignee"),
+		Due: opt(a.p, "due"), Body: opt(a.p, "body"), AddLabels: a.p.List("add-label"), RemoveLabels: a.p.List("remove-label")}
+	if on("manyu") {
+		return a.multi("", func(id, _ string) (core.Task, error) { return a.st.Update(id, patch) })
+	}
+	t, err := a.st.Update(a.p.Pos[0], patch)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -1079,6 +1083,9 @@ func (a *app) cmdHelp(c *spec.Command) {
 	fmt.Fprintf(a.out, "%s\n\nUsage: tsk %s %s\n", c.Summary, c.Name, c.Args)
 	if on("manyc") && c.Name == "comment" {
 		fmt.Fprint(a.out, "       tsk comment ID... -m TEXT   (the same comment on every task, one call)\n")
+	}
+	if on("manyu") && c.Name == "update" {
+		fmt.Fprint(a.out, "       tsk update ID... --due DATE   (the same change on every task, one call)\n")
 	}
 	if len(c.Examples) > 0 {
 		fmt.Fprintln(a.out, "\nExamples:")

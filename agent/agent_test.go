@@ -480,3 +480,29 @@ func TestCommentOnManyTasks(t *testing.T) {
 		t.Fatalf("v2 help changed:\n%s", out)
 	}
 }
+
+// v3 manyu: one update on many tasks in one call (200 per-task due changes timed out at L4). v2 updates only the
+// first id and silently ignores the rest.
+func TestUpdateManyTasks(t *testing.T) {
+	dir := testws.New(t, 3)
+	feat(t, "manyu")
+	if _, e, code := run(t, dir, "update", "T-0001", "T-0002", "--due", "2027-01-15", "--add-label", "x"); code != 0 {
+		t.Fatalf("code %d: %s", code, e)
+	}
+	for _, id := range []string{"T-0001", "T-0002"} {
+		if g := testws.Get(t, dir, id); g.Due != "2027-01-15" || !strings.Contains(strings.Join(g.Labels, ","), "x") {
+			t.Fatalf("%s due %s labels %v", id, g.Due, g.Labels)
+		}
+	}
+	if testws.Get(t, dir, "T-0003").Due == "2027-01-15" {
+		t.Fatalf("T-0003 updated")
+	}
+	if out, _, _ := run(t, dir, "update", "--help"); !strings.Contains(out, "tsk update ID... --due DATE") {
+		t.Fatalf("help does not show many ids:\n%s", out)
+	}
+	feat(t, "")
+	run(t, dir, "update", "T-0003", "T-0001", "--due", "2027-02-01")
+	if testws.Get(t, dir, "T-0001").Due == "2027-02-01" {
+		t.Fatalf("features off should update only the first id, as v2 does")
+	}
+}
