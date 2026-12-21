@@ -156,7 +156,7 @@ func (a *app) run(argv []string) int {
 	if a.format != "json" && a.format != "table" {
 		return a.errOut(core.KindBadInput, fmt.Sprintf("invalid --format %q", a.format), []string{"use --format json or --format table"}, nil, nil, nil)
 	}
-	if expr := p.Str("jq"); expr != "" {
+	if expr := p.Str("jq"); p.Has("jq") {
 		q, err := gojq.Parse(expr)
 		if err == nil {
 			a.jq, err = gojq.Compile(q)

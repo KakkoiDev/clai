@@ -44,3 +44,16 @@ func TestRawArchivedRejectsInvalidBoolean(t *testing.T) {
 		t.Fatalf("invalid boolean unarchived task: %d %s", code, errw)
 	}
 }
+
+func TestEmptyJQIsRejectedBeforeCreate(t *testing.T) {
+	dir := testws.New(t, 0)
+	_, errw, code := run(t, dir, "create", "Must not be created", "--jq", "")
+	if code != 1 {
+		t.Fatalf("empty jq ignored: %d %s", code, errw)
+	}
+	out, _, _ := run(t, dir, "export")
+	var tasks []lean
+	if err := json.Unmarshal([]byte(out), &tasks); err != nil || len(tasks) != 0 {
+		t.Fatalf("invalid jq created a task: %s", out)
+	}
+}
