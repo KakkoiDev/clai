@@ -183,7 +183,7 @@ func TestListsEndWithTotalsAndNext(t *testing.T) {
 		argv []string
 		want []string
 	}{
-		{[]string{"list"}, []string{`"total":25`, `"returned":20`, `"next":"tsk list --all"`}},
+		{[]string{"list"}, []string{`"total":25`, `"returned":20`, `"next":"tsk list --all --cursor 20"`}},
 		{[]string{"list", "--text", "Task 3"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
 		{[]string{"list", "--assignee", "ren"}, []string{`"total":0`, `"next":"`}},
 		{[]string{"search", "note"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
