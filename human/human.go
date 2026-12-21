@@ -363,6 +363,9 @@ func (a *app) update() int {
 	if len(a.p.Pos) == 0 {
 		return a.usageErr("missing task id", "Usage: tsk update ID --status doing")
 	}
+	if len(a.p.Pos) != 1 {
+		return a.usageErr("update accepts exactly one task id", "Usage: tsk update ID --status doing")
+	}
 	t, err := a.st.Update(a.p.Pos[0], core.Patch{Title: opt(a.p, "title"), Status: opt(a.p, "status"), Assignee: opt(a.p, "assignee"),
 		Due: opt(a.p, "due"), Body: opt(a.p, "body"), AddLabels: a.p.List("add-label"), RemoveLabels: a.p.List("remove-label")})
 	if err != nil {

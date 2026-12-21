@@ -23,3 +23,16 @@ func TestJSONInitAndDelete(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateRejectsExtraIDsBeforeWriting(t *testing.T) {
+	dir := testws.New(t, 2)
+	_, errw, code := run(t, dir, "update", "T-0001", "T-0002", "--status", "done")
+	if code != 2 {
+		t.Fatalf("extra ID ignored: %d %s", code, errw)
+	}
+	for _, id := range []string{"T-0001", "T-0002"} {
+		if got := testws.Get(t, dir, id); got.Status != "todo" {
+			t.Fatalf("invalid update changed %s", id)
+		}
+	}
+}
