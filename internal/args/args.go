@@ -5,6 +5,7 @@ package args
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -98,7 +99,11 @@ func Parse(argv []string, flags []Flag, useAliases bool) (*Parsed, error) {
 		p.Origin[f.Name] = name
 		if f.Bool {
 			if hasVal {
-				p.Bools[f.Name] = val != "false" && val != "0"
+				b, err := strconv.ParseBool(val)
+				if err != nil {
+					return nil, fmt.Errorf("flag %s needs a boolean value (true or false), got %q", name, val)
+				}
+				p.Bools[f.Name] = b
 			} else {
 				p.Bools[f.Name] = true
 			}
