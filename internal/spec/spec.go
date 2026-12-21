@@ -65,7 +65,7 @@ var Commands = []Command{
 		Examples: []string{`tsk create "Fix login redirect" --assignee sora --label auth --due friday`}},
 	{Name: "update", Aliases: []string{"edit", "set", "modify", "change"}, Args: "ID", Summary: "Change fields of a task",
 		Flags:    []args.Flag{fTitle, fCStatus, fAssignee, fDue, fBody, fAddLabel, fRmLabel},
-		Examples: []string{"tsk update T-0012 --due 2026-12-31 --add-label urgent"}},
+		Examples: []string{"tsk update T-0012 --due 2026-12-31 --add-label urgent", "tsk list --overdue -q | xargs -I{} tsk update {} --due friday"}},
 	{Name: "move", Aliases: []string{"transition", "mark"}, Args: "STATUS ID...", Summary: "Set the status of one or more tasks",
 		Examples: []string{"tsk move done T-0012", "tsk list --overdue -q | xargs tsk move blocked"}},
 	{Name: "assign", Aliases: []string{"reassign"}, Args: "USER ID...", Summary: "Assign tasks to a user (none to unassign)",
