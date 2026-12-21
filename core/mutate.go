@@ -29,6 +29,9 @@ func (s *Store) Create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 }
 
 func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
+	if err := validateMetadata(c.Assignee, c.Labels); err != nil {
+		return Task{}, false, err
+	}
 	c.Title = oneLine(c.Title)
 	if c.Title == "" {
 		return Task{}, false, Errf(KindBadInput, "a title is required")
@@ -98,6 +101,20 @@ func normLabels(ls []string) []string {
 	return out
 }
 
+// These fields are stored on one frontmatter/log line. Reject separators
+// before a mutation instead of letting them change unrelated task fields.
+func validateMetadata(user string, labels []string) error {
+	if strings.ContainsAny(user, "\r\n\t") || strings.Contains(user, ": ") {
+		return Errf(KindBadInput, "user cannot contain line breaks, tabs or ': '")
+	}
+	for _, label := range labels {
+		if strings.ContainsAny(label, "\r\n\t") {
+			return Errf(KindBadInput, "labels cannot contain line breaks or tabs")
+		}
+	}
+	return nil
+}
+
 // commit saves t and logs evs. With the commit-then-timeout fault configured,
 // the first commit in a workspace succeeds on disk and then reports a timeout.
 func (s *Store) commit(t Task, evs []Event) error {
@@ -138,6 +155,13 @@ func (s *Store) Update(ref string, p Patch) (Task, error) {
 }
 
 func (s *Store) update(ref string, p Patch) (Task, error) {
+	user := ""
+	if p.Assignee != nil {
+		user = *p.Assignee
+	}
+	if err := validateMetadata(user, append(append([]string{}, p.AddLabels...), p.RemoveLabels...)); err != nil {
+		return Task{}, err
+	}
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err

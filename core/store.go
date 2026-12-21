@@ -46,6 +46,9 @@ func Open(dir string) (*Store, error) {
 }
 
 func Init(dir, user string) (*Store, error) {
+	if err := validateMetadata(user, nil); err != nil {
+		return nil, err
+	}
 	p := filepath.Join(dir, DirName)
 	if _, err := os.Stat(p); err == nil {
 		return nil, Errf(KindConflict, "workspace already exists at %s", p)
@@ -103,6 +106,9 @@ func loadUnlocked(root string) (*Store, error) {
 	}
 	if s.Config.User == "" {
 		s.Config.User = os.Getenv("USER")
+	}
+	if err := validateMetadata(s.Config.User, nil); err != nil {
+		return nil, Errf(KindUnavailable, "invalid workspace user: %v", err)
 	}
 	files, _ := filepath.Glob(filepath.Join(root, "tasks", "*.md"))
 	for _, f := range files {

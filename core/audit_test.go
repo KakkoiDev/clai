@@ -181,3 +181,30 @@ func TestOpenRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestMetadataCannotInjectTaskFields(t *testing.T) {
+	for _, c := range []CreateSpec{
+		{Title: "User injection", Assignee: "sora\nstatus: done"},
+		{Title: "Label injection", Labels: []string{"infra\narchived: true"}},
+	} {
+		s := ws(t, "")
+		if _, _, err := s.Create(c, false); err == nil || AsError(err).Kind != KindBadInput {
+			t.Errorf("unsafe metadata accepted: %+v %v", c, err)
+		}
+		if len(reopen(t, s).All()) != 0 {
+			t.Error("invalid create changed workspace")
+		}
+	}
+	s := ws(t, "")
+	a, _, _ := s.Create(CreateSpec{Title: "Safe"}, false)
+	user := "sora\nstatus: done"
+	for _, p := range []Patch{{Assignee: &user}, {AddLabels: []string{"infra\narchived: true"}}} {
+		if _, err := s.Update(a.ID, p); err == nil || AsError(err).Kind != KindBadInput {
+			t.Errorf("unsafe patch accepted: %v", err)
+		}
+	}
+	got, _ := reopen(t, s).Get(a.ID)
+	if got.Status != "todo" || got.Archived {
+		t.Fatalf("metadata changed other fields: %+v", got)
+	}
+}
