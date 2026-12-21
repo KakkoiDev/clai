@@ -145,8 +145,8 @@ func TestLongActivityDoesNotHideLaterChanges(t *testing.T) {
 	if _, err := s.Comment(a.ID, "Last event"); err != nil {
 		t.Fatal(err)
 	}
-	evs := s.Events()
-	if len(evs) != 3 || evs[2].To != "Last event" {
+	evs, err := s.Events()
+	if err != nil || len(evs) != 3 || evs[2].To != "Last event" {
 		t.Fatalf("activity truncated after %d events", len(evs))
 	}
 }
@@ -244,5 +244,32 @@ func TestCreateRefusesExhaustedIDRange(t *testing.T) {
 	}
 	if got := reopen(t, s).All(); len(got) != 1 {
 		t.Fatalf("exhausted create wrote tasks: %+v", got)
+	}
+}
+
+func TestActivityReadFailuresAreNotEmptyResults(t *testing.T) {
+	for _, malformed := range []bool{false, true} {
+		s := ws(t, "")
+		log := filepath.Join(s.Root, "activity.log")
+		if malformed {
+			if err := os.WriteFile(log, []byte("invalid event\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.Mkdir(log, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Activity(nil, "", ""); err == nil || AsError(err).Kind != KindUnavailable {
+			t.Errorf("activity error ignored: %v", err)
+		}
+		since := s.Now()
+		if _, err := s.Query(Filter{ModifiedAfter: &since}); err == nil || AsError(err).Kind != KindUnavailable {
+			t.Errorf("modified filter error ignored: %v", err)
+		}
+		if _, created, err := s.Create(CreateSpec{Title: "Must not lose history"}, false); err == nil || created {
+			t.Errorf("created with unreadable ID history: created=%v err=%v", created, err)
+		}
+		if len(s.All()) != 0 {
+			t.Error("failed create wrote a task")
+		}
 	}
 }

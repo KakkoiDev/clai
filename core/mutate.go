@@ -64,7 +64,10 @@ func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 	if assignee == "none" {
 		assignee = ""
 	}
-	id := s.nextID()
+	id, err := s.nextID()
+	if err != nil {
+		return Task{}, false, err
+	}
 	if _, ok := NormalizeID(id); !ok {
 		return Task{}, false, Errf(KindConflict, "task id range exhausted; cannot create another task")
 	}

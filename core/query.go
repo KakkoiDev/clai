@@ -65,7 +65,11 @@ func (s *Store) Query(f Filter) ([]Task, error) {
 	var changed map[string]bool
 	if f.ModifiedAfter != nil {
 		changed = map[string]bool{}
-		for _, e := range s.Events() {
+		events, err := s.Events()
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range events {
 			if !e.At.Before(*f.ModifiedAfter) {
 				changed[e.ID] = true
 			}
@@ -269,7 +273,11 @@ func (s *Store) Activity(since *time.Time, assignee, id string) ([]Event, error)
 		id = n
 	}
 	out := []Event{}
-	for _, e := range s.Events() {
+	events, err := s.Events()
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range events {
 		if since != nil && e.At.Before(*since) {
 			continue
 		}

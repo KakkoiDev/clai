@@ -200,7 +200,7 @@ func (s *Store) remove(id string) error {
 	return nil
 }
 
-func (s *Store) nextID() string {
+func (s *Store) nextID() (string, error) {
 	max := 0
 	consider := func(id string) {
 		var n int
@@ -214,10 +214,14 @@ func (s *Store) nextID() string {
 	}
 	// Deleted tasks retain their identity in the activity log. Reusing one
 	// would make an old reference target an unrelated task and merge histories.
-	for _, e := range s.Events() {
+	events, err := s.Events()
+	if err != nil {
+		return "", err
+	}
+	for _, e := range events {
 		consider(e.ID)
 	}
-	return fmt.Sprintf("T-%04d", max+1)
+	return fmt.Sprintf("T-%04d", max+1), nil
 }
 
 // Event is one line of .tsk/activity.log.
@@ -252,10 +256,13 @@ func (s *Store) logEvents(evs []Event) error {
 
 func esc(s string) string { return strings.NewReplacer("\t", " ", "\n", " ").Replace(s) }
 
-func (s *Store) Events() []Event {
+func (s *Store) Events() ([]Event, error) {
 	f, err := os.Open(filepath.Join(s.Root, "activity.log"))
 	if err != nil {
-		return nil
+		if os.IsNotExist(err) {
+			return []Event{}, nil
+		}
+		return nil, Errf(KindUnavailable, "cannot read activity log: %v", err)
 	}
 	defer f.Close()
 	var out []Event
@@ -263,22 +270,22 @@ func (s *Store) Events() []Event {
 	for {
 		line, err := reader.ReadString('\n')
 		if err != nil && err != io.EOF {
-			break
+			return nil, Errf(KindUnavailable, "cannot read activity log: %v", err)
 		}
 		if len(line) == 0 {
 			break
 		}
 		p := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
 		if len(p) != 6 {
-			continue
+			return nil, Errf(KindUnavailable, "corrupt activity log: expected six fields per event")
 		}
 		at, err := time.Parse(time.RFC3339, p[0])
 		if err != nil {
-			continue
+			return nil, Errf(KindUnavailable, "corrupt activity log: invalid timestamp %q", p[0])
 		}
 		out = append(out, Event{At: at, ID: p[1], Actor: p[2], Field: p[3], From: p[4], To: p[5]})
 	}
-	return out
+	return out, nil
 }
 
 // faultFire reports whether the configured "commit-then-timeout" fault should
