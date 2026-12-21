@@ -57,3 +57,12 @@ func TestEmptyJQIsRejectedBeforeCreate(t *testing.T) {
 		t.Fatalf("invalid jq created a task: %s", out)
 	}
 }
+
+func TestUnexpectedArgumentsAreRejected(t *testing.T) {
+	dir := testws.New(t, 2)
+	for _, argv := range [][]string{{"help", "list", "ignored"}, {"list", "T-0001"}, {"export", "unexpected"}, {"activity", "T-0001"}, {"create", "ignored", "--title", "actual"}, {"bulk", "update", "T-0001", "--set-status", "done"}, {"raw", "get", "T-0001", "status", "ignored"}, {"docs", "nonsense"}} {
+		if _, errw, code := run(t, dir, argv...); code != 1 {
+			t.Errorf("ignored arguments %v: %d %s", argv, code, errw)
+		}
+	}
+}

@@ -96,6 +96,11 @@ func (a *app) run(argv []string) int {
 	}
 	a.p = p
 	if p.Bools["help"] || cmd.Name == "help" {
+		if cmd.Name == "help" {
+			if err := spec.ValidateArgs(cmd, p); err != nil {
+				return a.fail(err)
+			}
+		}
 		if cmd.Name == "help" && len(p.Pos) > 0 {
 			c, ok := spec.Lookup(p.Pos[0], false)
 			if !ok {
@@ -111,6 +116,9 @@ func (a *app) run(argv []string) int {
 			a.cmdHelp(cmd)
 		}
 		return exitOK
+	}
+	if err := spec.ValidateArgs(cmd, p); err != nil {
+		return a.fail(err)
 	}
 	if cmd.Name == "init" {
 		u := os.Getenv("USER")

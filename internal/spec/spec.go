@@ -137,6 +137,30 @@ func Names(agent bool) []string {
 	return out
 }
 
+// ValidateArgs rejects positional arguments a command would otherwise ignore.
+// Commands that accept free text keep their existing word-joining behavior.
+func ValidateArgs(c *Command, p *args.Parsed) error {
+	invalid := false
+	switch c.Name {
+	case "list", "activity", "export", "whoami", "init", "triage", "standup", "cleanup":
+		invalid = len(p.Pos) != 0
+	case "help":
+		invalid = len(p.Pos) > 1
+	case "docs":
+		invalid = len(p.Pos) != 1 || p.Pos[0] != "agents"
+	case "bulk":
+		invalid = len(p.Pos) > 1
+	case "raw":
+		invalid = len(p.Pos) > 3 && p.Pos[0] == "get"
+	case "create":
+		invalid = p.Has("title") && len(p.Pos) > 0
+	}
+	if invalid {
+		return core.Errf(core.KindBadInput, "unexpected arguments for 'tsk %s'; run 'tsk help %s' for usage", c.Name, c.Name)
+	}
+	return nil
+}
+
 // Filter builds a core.Filter from parsed filter flags.
 func Filter(p *args.Parsed, now time.Time) (core.Filter, error) {
 	f := core.Filter{

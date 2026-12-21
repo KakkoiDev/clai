@@ -36,3 +36,12 @@ func TestUpdateRejectsExtraIDsBeforeWriting(t *testing.T) {
 		}
 	}
 }
+
+func TestUnexpectedArgumentsAreRejected(t *testing.T) {
+	dir := testws.New(t, 2)
+	for _, argv := range [][]string{{"help", "list", "ignored"}, {"list", "T-0001"}, {"export", "unexpected"}, {"activity", "T-0001"}, {"create", "ignored", "--title", "actual"}} {
+		if _, errw, code := run(t, dir, argv...); code != 2 {
+			t.Errorf("ignored arguments %v: %d %s", argv, code, errw)
+		}
+	}
+}
