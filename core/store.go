@@ -3,6 +3,7 @@ package core
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -227,9 +228,16 @@ func (s *Store) Events() []Event {
 	}
 	defer f.Close()
 	var out []Event
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		p := strings.Split(sc.Text(), "\t")
+	reader := bufio.NewReader(f)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil && err != io.EOF {
+			break
+		}
+		if len(line) == 0 {
+			break
+		}
+		p := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
 		if len(p) != 6 {
 			continue
 		}

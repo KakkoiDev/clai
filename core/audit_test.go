@@ -3,6 +3,7 @@ package core
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -131,5 +132,20 @@ func TestDeletedIDsAreNotReused(t *testing.T) {
 	}
 	if _, err := s.Get(a.ID); err == nil {
 		t.Fatal("old id resolves to unrelated task")
+	}
+}
+
+func TestLongActivityDoesNotHideLaterChanges(t *testing.T) {
+	s := ws(t, "")
+	a, _, _ := s.Create(CreateSpec{Title: "Long activity"}, false)
+	if _, err := s.Comment(a.ID, strings.Repeat("日", 30000)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Comment(a.ID, "Last event"); err != nil {
+		t.Fatal(err)
+	}
+	evs := s.Events()
+	if len(evs) != 3 || evs[2].To != "Last event" {
+		t.Fatalf("activity truncated after %d events", len(evs))
 	}
 }
