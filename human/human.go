@@ -572,4 +572,7 @@ func (a *app) cmdHelp(c *spec.Command) {
 	}
 	fl := append(append([]args.Flag{}, c.Flags...), globalFlags...)
 	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(fl))
+	if f := spec.JSONFields(c.Name); f != "" {
+		fmt.Fprintf(a.out, "\nJSON fields (--json): %s\n", f)
+	}
 }

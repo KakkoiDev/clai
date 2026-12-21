@@ -1107,6 +1107,9 @@ func (a *app) cmdHelp(c *spec.Command) {
 		}
 	}
 	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(flagsFor(c)))
+	if f := spec.JSONFields(c.Name); f != "" {
+		fmt.Fprintf(a.out, "\nJSON fields: %s\n", f)
+	}
 	if hintOn() {
 		fmt.Fprintf(a.out, "\nNext: %s\n", guideHint)
 	}

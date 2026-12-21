@@ -4,6 +4,7 @@
 package spec
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -280,4 +281,26 @@ func Rewrite(argv []string) ([]string, bool) {
 		return append([]string{"move", st}, rest...), true
 	}
 	return nil, false
+}
+
+// JSONFields describes the JSON objects a command prints, from the core struct tags; "" when it prints none.
+func JSONFields(cmd string) string {
+	switch cmd {
+	case "list", "show", "search", "export", "create", "update":
+		return tags(core.Task{}) + "; comments[]: " + tags(core.Comment{})
+	case "activity":
+		return tags(core.Event{})
+	}
+	return ""
+}
+
+func tags(v any) string {
+	t := reflect.TypeOf(v)
+	var out []string
+	for i := 0; i < t.NumField(); i++ {
+		if n := strings.Split(t.Field(i).Tag.Get("json"), ",")[0]; n != "" && n != "-" {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, ", ")
 }
