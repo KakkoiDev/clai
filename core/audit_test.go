@@ -1,6 +1,7 @@
 package core
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -158,5 +159,25 @@ func TestSearchFindsUnicodeWords(t *testing.T) {
 		if len(hits) != 1 || hits[0].Task.ID != a.ID {
 			t.Errorf("search %q: %+v", q, hits)
 		}
+	}
+}
+
+func TestOpenRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
+	for name, content := range map[string]string{
+		"mismatched filename": "id: T-0002\ntitle: Test\nstatus: todo",
+		"traversal id":        "id: ../config\ntitle: Test\nstatus: todo",
+		"invalid status":      "id: T-0001\ntitle: Test\nstatus: invalid",
+		"invalid timestamp":   "id: T-0001\ntitle: Test\nstatus: todo\ncreated: invalid",
+		"invalid archived":    "id: T-0001\ntitle: Test\nstatus: todo\narchived: invalid",
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := ws(t, "")
+			if err := os.WriteFile(filepath.Join(s.Root, "tasks", "T-0001.md"), []byte("---\n"+content+"\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Open(filepath.Dir(s.Root)); err == nil || AsError(err).Kind != KindUnavailable {
+				t.Fatalf("corrupt task was accepted: %v", err)
+			}
+		})
 	}
 }

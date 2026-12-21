@@ -114,6 +114,9 @@ func loadUnlocked(root string) (*Store, error) {
 		if err != nil {
 			return nil, Errf(KindUnavailable, "corrupt task file %s: %v", f, err)
 		}
+		if filepath.Base(f) != t.ID+".md" {
+			return nil, Errf(KindUnavailable, "corrupt task file %s: id %s does not match filename", f, t.ID)
+		}
 		s.tasks[t.ID] = t
 	}
 	return s, nil

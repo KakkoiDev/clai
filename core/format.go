@@ -78,10 +78,21 @@ func ParseTask(s string) (Task, error) {
 		case "due":
 			t.Due = v
 		case "created":
-			t.Created, _ = time.Parse(time.RFC3339, v)
+			at, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				return t, fmt.Errorf("invalid created timestamp %q", v)
+			}
+			t.Created = at
 		case "updated":
-			t.Updated, _ = time.Parse(time.RFC3339, v)
+			at, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				return t, fmt.Errorf("invalid updated timestamp %q", v)
+			}
+			t.Updated = at
 		case "archived":
+			if v != "true" && v != "false" {
+				return t, fmt.Errorf("invalid archived value %q", v)
+			}
 			t.Archived = v == "true"
 		case "body-bytes":
 			n, err := strconv.Atoi(v)
@@ -91,8 +102,14 @@ func ParseTask(s string) (Task, error) {
 			bodyBytes = n
 		}
 	}
-	if t.ID == "" {
-		return t, fmt.Errorf("missing id")
+	if id, ok := NormalizeID(t.ID); !ok || id != t.ID {
+		return t, fmt.Errorf("invalid or missing id %q", t.ID)
+	}
+	if t.Title == "" {
+		return t, fmt.Errorf("missing title")
+	}
+	if !ValidStatus(t.Status) {
+		return t, fmt.Errorf("invalid status %q", t.Status)
 	}
 	if t.Labels == nil {
 		t.Labels = []string{}
