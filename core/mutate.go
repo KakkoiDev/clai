@@ -19,6 +19,16 @@ type CreateSpec struct {
 // unarchived task is a conflict unless ifNotExists, which returns the existing
 // task with created=false.
 func (s *Store) Create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
+	var t Task
+	var created bool
+	err := s.write(func() (err error) {
+		t, created, err = s.create(c, ifNotExists)
+		return err
+	})
+	return t, created, err
+}
+
+func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 	c.Title = oneLine(c.Title)
 	if c.Title == "" {
 		return Task{}, false, Errf(KindBadInput, "a title is required")
@@ -118,6 +128,12 @@ func (p Patch) Empty() bool {
 // Update applies p to the task ref. Unchanged fields record no event; a patch
 // that changes nothing leaves the file untouched.
 func (s *Store) Update(ref string, p Patch) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.update(ref, p); return err })
+	return t, err
+}
+
+func (s *Store) update(ref string, p Patch) (Task, error) {
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err
@@ -195,6 +211,12 @@ func (s *Store) Update(ref string, p Patch) (Task, error) {
 }
 
 func (s *Store) Comment(ref, text string) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.comment(ref, text); return err })
+	return t, err
+}
+
+func (s *Store) comment(ref, text string) (Task, error) {
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err
@@ -212,6 +234,12 @@ func (s *Store) Comment(ref, text string) (Task, error) {
 // Delete removes a task file. confirmed must come from the front-end's
 // confirmation step; without it the core refuses.
 func (s *Store) Delete(ref string, confirmed bool) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.delete(ref, confirmed); return err })
+	return t, err
+}
+
+func (s *Store) delete(ref string, confirmed bool) (Task, error) {
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err

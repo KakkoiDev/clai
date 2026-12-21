@@ -59,6 +59,29 @@ func Init(dir, user string) (*Store, error) {
 }
 
 func load(root string) (*Store, error) {
+	unlock, err := lock(root, false)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return loadUnlocked(root)
+}
+
+func (s *Store) write(fn func() error) error {
+	unlock, err := lock(s.Root, true)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	fresh, err := loadUnlocked(s.Root)
+	if err != nil {
+		return err
+	}
+	s.tasks, s.Config = fresh.tasks, fresh.Config
+	return fn()
+}
+
+func loadUnlocked(root string) (*Store, error) {
 	s := &Store{Root: root, tasks: map[string]Task{}}
 	if b, err := os.ReadFile(filepath.Join(root, "config")); err == nil {
 		for _, line := range strings.Split(string(b), "\n") {
@@ -119,7 +142,23 @@ func (s *Store) All() []Task {
 func (s *Store) path(id string) string { return filepath.Join(s.Root, "tasks", id+".md") }
 
 func (s *Store) save(t Task) error {
-	if err := os.WriteFile(s.path(t.ID), []byte(FormatTask(t)), 0o644); err != nil {
+	// Rename a complete file so readers never observe a truncated task.
+	f, err := os.CreateTemp(filepath.Join(s.Root, "tasks"), ".task-*")
+	if err != nil {
+		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(0o644); err == nil {
+		_, err = f.WriteString(FormatTask(t))
+	}
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), s.path(t.ID))
+	}
+	if err != nil {
 		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
 	}
 	s.tasks[t.ID] = t
