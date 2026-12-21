@@ -459,7 +459,7 @@ func (a *app) list() int {
 	}
 	pg := listPage{Total: total, Returned: len(ts), Items: items}
 	if start+len(ts) < total {
-		pg.Next = a.cmdLine() + " --all"
+		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
 	return a.emit(pg)
 }
