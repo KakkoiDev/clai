@@ -85,8 +85,11 @@ func ValidStatus(s string) bool {
 func NormalizeID(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	u := strings.ToUpper(s)
-	u = strings.TrimPrefix(u, "T-")
-	u = strings.TrimPrefix(u, "T")
+	if strings.HasPrefix(u, "T-") {
+		u = u[2:]
+	} else {
+		u = strings.TrimPrefix(u, "T")
+	}
 	if u == "" {
 		return "", false
 	}
