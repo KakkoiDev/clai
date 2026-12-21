@@ -249,6 +249,15 @@ func (a *app) list() int {
 		return a.fail(err)
 	}
 	total := len(ts)
+	if a.p.Str("assignee") == "" && !a.p.Bools["quiet"] && !a.p.Bools["json"] {
+		n := 0
+		for _, t := range ts {
+			if t.Assignee == a.st.User() {
+				n++
+			}
+		}
+		fmt.Fprintf(a.errw, "%d tasks match; %d of them are yours (--assignee me).\n", total, n)
+	}
 	if limit > 0 && total > limit {
 		ts = ts[:limit]
 	}

@@ -509,11 +509,12 @@ func lines(v any) ([]byte, bool) {
 	if pg, ok := v.(listPage); ok {
 		h, _ := json.Marshal(struct {
 			You      string `json:"you,omitempty"`
+			Yours    *int   `json:"yours,omitempty"`
 			Today    string `json:"today,omitempty"`
 			Total    int    `json:"total"`
 			Returned int    `json:"returned"`
 			Next     string `json:"next,omitempty"`
-		}{pg.You, pg.Today, pg.Total, pg.Returned, pg.Next})
+		}{pg.You, pg.Yours, pg.Today, pg.Total, pg.Returned, pg.Next})
 		hdr, items = h[:len(h)-1], pg.Items
 		if pg.End != nil {
 			e, _ := json.Marshal(pg.End)
@@ -557,6 +558,7 @@ func lines(v any) ([]byte, bool) {
 // listPage is the list response: the total is in the data, on the first line.
 type listPage struct {
 	You      string   `json:"you,omitempty"`
+	Yours    *int     `json:"yours,omitempty"`
 	Today    string   `json:"today,omitempty"`
 	Total    int      `json:"total"`
 	Returned int      `json:"returned"`
@@ -653,6 +655,16 @@ func (a *app) list() int {
 		}
 	}
 	total := len(ts)
+	var yours *int
+	if a.p.Str("assignee") == "" {
+		n := 0
+		for _, t := range ts {
+			if t.Assignee == a.st.User() {
+				n++
+			}
+		}
+		yours = &n
+	}
 	if start > total {
 		start = total
 	}
@@ -678,7 +690,7 @@ func (a *app) list() int {
 		a.page(len(ts), total, start)
 		return exitOK
 	}
-	pg := listPage{Total: total, Returned: len(ts), Items: items}
+	pg := listPage{Total: total, Returned: len(ts), Items: items, Yours: yours}
 	if start+len(ts) < total {
 		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
