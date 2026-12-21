@@ -232,3 +232,17 @@ func TestOpenReportsWorkspaceReadErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateRefusesExhaustedIDRange(t *testing.T) {
+	s := ws(t, "")
+	last := Task{ID: "T-999999", Title: "Last ID", Status: "todo", Created: s.Now(), Updated: s.Now()}
+	if err := os.WriteFile(s.path(last.ID), []byte(FormatTask(last)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, created, err := s.Create(CreateSpec{Title: "Overflow"}, false); err == nil || created {
+		t.Fatalf("created an unresolvable task: created=%v err=%v", created, err)
+	}
+	if got := reopen(t, s).All(); len(got) != 1 {
+		t.Fatalf("exhausted create wrote tasks: %+v", got)
+	}
+}

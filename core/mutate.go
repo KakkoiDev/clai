@@ -64,8 +64,12 @@ func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 	if assignee == "none" {
 		assignee = ""
 	}
+	id := s.nextID()
+	if _, ok := NormalizeID(id); !ok {
+		return Task{}, false, Errf(KindConflict, "task id range exhausted; cannot create another task")
+	}
 	t := Task{
-		ID: s.nextID(), Title: c.Title, Status: c.Status, Assignee: assignee,
+		ID: id, Title: c.Title, Status: c.Status, Assignee: assignee,
 		Labels: normLabels(c.Labels), Due: due, Created: now, Updated: now, Body: c.Body, Comments: []Comment{},
 	}
 	if err := s.commit(t, []Event{{At: now, ID: t.ID, Actor: s.User(), Field: "created", To: t.Title}}); err != nil {
