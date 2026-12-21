@@ -6,6 +6,7 @@ The same task-board CLI built twice, once for humans (clig.dev) and once for AI 
 - `RECOMMENDATIONS.md`: design list for CLIs used by AI agents, each item tagged with its evidence.
 - `RECOMMENDATIONS.md`: the updated list for designing CLIs for AIs.
 - `results/SUMMARY.md`: every bench run, aggregated. Raw rows in `results/*.jsonl`.
+- `site/`: the bench explorer published to GitHub Pages (https://kakkoidev.github.io/clai/). Per task: request, pass rule, pass/fail, time, steps and tokens for each CLI, filtered by bench, level, model and CLI. `python3 site/build.py` rebuilds `site/data.json` from the files in `site/sources.json` and refuses to write if a kept field holds a local path or a credential.
 
 ## What is here
 

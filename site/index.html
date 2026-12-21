@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clai bench: a CLI for humans vs a CLI for AI agents</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>clai bench</h1>
+  <p class="lede">One task-board CLI, <code>tsk</code>, built twice over the same core: once for humans
+    (<a href="https://clig.dev">clig.dev</a>) and once for AI agents. Claude models drive each one through the same
+    requests; a checker reads the task files afterwards and says pass or fail.</p>
+</header>
+
+<main>
+<section id="how">
+  <h2>How a run works</h2>
+  <ol>
+    <li>A fresh copy of a task board is written to an empty folder. The clock is frozen at Thursday 2026-12-17; the user is <code>mika</code>.</li>
+    <li>One headless <code>claude -p</code> process gets one request in plain English and a shell with <code>tsk</code> on its PATH. Both CLIs are named <code>tsk</code>, so the model cannot tell which one it has.</li>
+    <li>The system prompt is the same for both CLIs: use <code>tsk</code>, do not read or edit the task files directly.</li>
+    <li>When the model stops (or after 7 minutes), a checker compares the task files before and after, and reads the final answer.</li>
+    <li><b>Pass</b> means the board ended in exactly the expected state: every change the request asked for, and no other change. For questions, the answer must contain the right facts and the board must be untouched.</li>
+  </ol>
+  <p>Each task below shows its request and its exact pass rule. <b>Time</b> is wall-clock seconds for the run.
+    <b>Steps</b> are tool calls (shell commands). <b>Tokens</b> are the context the model read plus what it wrote.
+    Numbers in the table are medians over the runs shown.</p>
+</section>
+
+<section id="filters">
+  <label>Bench <select id="f-bench"></select></label>
+  <label>Level <select id="f-level"></select></label>
+  <label>Model <select id="f-model"></select></label>
+  <label>CLI <select id="f-cli">
+    <option value="">both</option><option value="human">human CLI</option><option value="ai">AI CLI</option>
+  </select></label>
+  <p id="bench-about"></p>
+</section>
+
+<section id="summary"></section>
+
+<section>
+  <table id="tasks">
+    <thead>
+      <tr><th rowspan="2">Task</th><th rowspan="2">Request</th>
+        <th colspan="4" class="human">Human CLI</th><th colspan="4" class="ai">AI CLI</th></tr>
+      <tr><th class="human">Pass</th><th class="human">Time</th><th class="human">Steps</th><th class="human">Tokens</th>
+        <th class="ai">Pass</th><th class="ai">Time</th><th class="ai">Steps</th><th class="ai">Tokens</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <p class="note">Click a task to see its pass rule and every run.</p>
+</section>
+</main>
+
+<footer>
+  <p>Code, raw results and the runner: <a href="https://github.com/KakkoiDev/clai">github.com/KakkoiDev/clai</a>.
+    Rebuild this page with <code>python3 site/build.py</code>.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[
+  {"id": "levels-smoke", "file": "results/levels-smoke.jsonl", "title": "Larger boards, final CLIs before the speed fix (Haiku, 1 run per task)",
+   "about": "63 tasks from 140 to about 3,140 tasks on the board, Haiku, one run per task. CLI versions at clai 74dfaa7, before the write-speed fix: 11 runs hit the 7-minute timeout because every write re-read the whole board."},
+  {"id": "main-v2", "file": "results/main-v2.jsonl", "title": "Small board, v2 CLIs (Haiku, Sonnet, Opus, 5 runs each)",
+   "about": "16 easy tasks on the 140-task board, 3 models, 5 runs per task and CLI (480 runs). Second version of both CLIs, after fixes from the v1 transcripts."},
+  {"id": "main-v1", "file": "results/main-v1.jsonl", "title": "Small board, v1 CLIs (Haiku, Sonnet, Opus, 5 runs each)",
+   "about": "16 easy tasks on the 140-task board, 3 models, 5 runs per task and CLI (480 runs). First version of both CLIs."}
+]
