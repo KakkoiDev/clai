@@ -150,6 +150,33 @@ func (p Patch) Empty() bool {
 		p.Archived == nil && len(p.AddLabels) == 0 && len(p.RemoveLabels) == 0
 }
 
+// ValidatePatch checks field values even when a bulk selection is empty or
+// being previewed. It performs no writes.
+func (s *Store) ValidatePatch(p Patch) error {
+	if p.Empty() {
+		return Errf(KindBadInput, "nothing to update: pass at least one field to change")
+	}
+	if p.Title != nil && oneLine(*p.Title) == "" {
+		return Errf(KindBadInput, "title cannot be empty")
+	}
+	if p.Status != nil {
+		v := strings.ToLower(strings.TrimSpace(*p.Status))
+		if !ValidStatus(v) {
+			return Errf(KindBadInput, "invalid status %q: valid statuses are %s", v, strings.Join(Statuses, ", "))
+		}
+	}
+	if p.Due != nil {
+		if _, err := s.normDue(*p.Due); err != nil {
+			return err
+		}
+	}
+	user := ""
+	if p.Assignee != nil {
+		user = *p.Assignee
+	}
+	return validateMetadata(user, append(append([]string{}, p.AddLabels...), p.RemoveLabels...))
+}
+
 // Update applies p to the task ref. Unchanged fields record no event; a patch
 // that changes nothing leaves the file untouched.
 func (s *Store) Update(ref string, p Patch) (Task, error) {

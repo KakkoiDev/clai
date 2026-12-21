@@ -786,6 +786,9 @@ func (a *app) bulk() int {
 	if patch.Empty() {
 		return a.missing("a change (--set-status, --set-assignee, --add-label or --remove-label)", "tsk bulk update --overdue --set-status blocked")
 	}
+	if err := a.st.ValidatePatch(patch); err != nil {
+		return a.fail(err)
+	}
 	ts, err := a.st.Query(f)
 	if err != nil {
 		return a.fail(err)

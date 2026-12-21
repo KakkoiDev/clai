@@ -83,3 +83,16 @@ func TestOutputFailureReturnsNonzero(t *testing.T) {
 		}
 	}
 }
+
+func TestBulkValidatesChangesBeforeEmptySelectionAndDryRun(t *testing.T) {
+	dir := testws.New(t, 1)
+	for _, flags := range [][]string{{"--text", "absent", "--set-status", "invalid"}, {"--set-status", "invalid", "--dry-run"}} {
+		argv := append([]string{"bulk", "update"}, flags...)
+		if _, errw, code := run(t, dir, argv...); code != 1 {
+			t.Errorf("invalid bulk patch accepted: %d %s", code, errw)
+		}
+	}
+	if got := testws.Get(t, dir, "T-0001"); got.Status != "todo" {
+		t.Fatal("invalid bulk patch changed task")
+	}
+}
