@@ -5,7 +5,8 @@
   "L2": "L2: the 140-task board plus planted traps (duplicates, a day of activity).",
   "L3": "L3: L2 plus 500 generated tasks (about 650).",
   "L4": "L4: L2 plus 3,000 generated tasks (about 3,170 task files, 12 MB).",
-  "L4F": "L4F: the L4 board, write jobs only. The first write reports a timeout after it was saved, so a blind retry duplicates work."
+  "L4F": "L4F: the L4 board, write jobs only. The first write reports a timeout after it was saved, so a blind retry duplicates work.",
+  "L5": "L5: the seeded board plus 8,000 deterministic generated tasks, duplicate groups and activity history."
  },
  "tasks": {
   "01": {
@@ -127,6 +128,12 @@
   },
   "job14": {
    "judged": "The first number in the answer is the count of mika's open tasks that are blocked or due on or before 2026-12-24. Nothing may change."
+  },
+  "job15": {
+   "judged": "Exact set of IDs for open tasks whose latest comment is by yui and whose assignee is not yui. No task may change."
+  },
+  "job16": {
+   "judged": "Every open overdue release task that is not blocked has its own due date moved seven days later. All other business fields and every other task remain unchanged."
   }
  }
 }
