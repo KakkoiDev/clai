@@ -26,6 +26,9 @@ type Store struct {
 	Root   string
 	Config Config
 	tasks  map[string]Task
+	// DryRun makes writes record their events in Preview instead of touching disk.
+	DryRun  bool
+	Preview []Event
 }
 
 // Open finds the workspace in dir or one of its parents.

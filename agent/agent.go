@@ -62,6 +62,21 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
+// writes are the commands that accept --dry-run: the store records the events instead of writing.
+var writes = map[string]bool{"create": true, "update": true, "move": true, "assign": true, "comment": true,
+	"archive": true, "unarchive": true, "delete": true, "bulk": true}
+
+var dryRunFlag = args.Flag{Name: "dry-run", Bool: true, Aliases: []string{"preview", "what-if"}, Help: "show exactly what would change; write nothing"}
+
+// flagsFor is the command's own flags, --dry-run on writes, and the global flags.
+func flagsFor(c *spec.Command) []args.Flag {
+	fl := append([]args.Flag{}, c.Flags...)
+	if writes[c.Name] && c.Name != "bulk" {
+		fl = append(fl, dryRunFlag)
+	}
+	return append(fl, globalFlags...)
+}
+
 func Main() int {
 	cwd, _ := os.Getwd()
 	a := &app{out: os.Stdout, errw: os.Stderr, oTTY: render.IsTTY(os.Stdout), cwd: cwd}
@@ -141,7 +156,7 @@ func (a *app) run(argv []string) (code int) {
 			[]string{"tsk help", "tsk docs agents"}, args.Closest(name, spec.Names(true), 2), nil, nil)
 	}
 	a.cmd = cmd
-	p, err := args.Parse(argv[1:], append(append([]args.Flag{}, cmd.Flags...), globalFlags...), true)
+	p, err := args.Parse(argv[1:], flagsFor(cmd), true)
 	if err != nil {
 		if e, ok := err.(*args.UnknownFlagError); ok {
 			var dy []string
@@ -201,6 +216,10 @@ func (a *app) run(argv []string) (code int) {
 		a.docs()
 		return exitOK
 	}
+	if cmd.Name == "guide" {
+		fmt.Fprint(a.out, guide)
+		return exitOK
+	}
 	if cmd.Name == "init" {
 		if _, err := core.Init(a.cwd, os.Getenv("USER")); err != nil {
 			return a.fail(err)
@@ -212,7 +231,23 @@ func (a *app) run(argv []string) (code int) {
 		return a.fail(err)
 	}
 	a.st = st
-	switch cmd.Name {
+	if writes[cmd.Name] && p.Bools["dry-run"] {
+		st.DryRun = true
+		out := a.out
+		a.out = io.Discard
+		code := a.dispatch()
+		a.out = out
+		if code != exitOK {
+			return code
+		}
+		return a.preview()
+	}
+	return a.dispatch()
+}
+
+func (a *app) dispatch() int {
+	st, p := a.st, a.p
+	switch a.cmd.Name {
 	case "list":
 		return a.list()
 	case "show":
@@ -330,7 +365,7 @@ func (a *app) emit(v any) int {
 // fields on the first line followed by its items one per line, so that
 // `head` and `grep` keep whole records and the total.
 func lines(v any) ([]byte, bool) {
-	var hdr []byte
+	var hdr, tail []byte
 	var items any = v
 	if pg, ok := v.(listPage); ok {
 		h, _ := json.Marshal(struct {
@@ -339,6 +374,10 @@ func lines(v any) ([]byte, bool) {
 			Next     string `json:"next,omitempty"`
 		}{pg.Total, pg.Returned, pg.Next})
 		hdr, items = h[:len(h)-1], pg.Items
+		if pg.End != nil {
+			e, _ := json.Marshal(pg.End)
+			tail = append([]byte(`,"end":`), e...)
+		}
 	}
 	b, err := json.Marshal(items)
 	if err != nil {
@@ -366,6 +405,7 @@ func lines(v any) ([]byte, bool) {
 		out.WriteString("\n")
 	}
 	out.WriteString("]")
+	out.Write(tail)
 	if hdr != nil {
 		out.WriteString("}")
 	}
@@ -375,10 +415,32 @@ func lines(v any) ([]byte, bool) {
 
 // listPage is the list response: the total is in the data, on the first line.
 type listPage struct {
+	Total    int      `json:"total"`
+	Returned int      `json:"returned"`
+	Next     string   `json:"next,omitempty"`
+	Items    any      `json:"items"`
+	End      *pageEnd `json:"end,omitempty"`
+}
+
+// pageEnd repeats the totals after the last item, with the likely next command, for readers of the tail.
+type pageEnd struct {
 	Total    int    `json:"total"`
 	Returned int    `json:"returned"`
-	Next     string `json:"next,omitempty"`
-	Items    any    `json:"items"`
+	Next     string `json:"next"`
+}
+
+func endOf(total int, ids []string, more string) *pageEnd {
+	e := &pageEnd{Total: total, Returned: len(ids), Next: more}
+	switch {
+	case more != "":
+	case total == 0:
+		e.Next = "no match: loosen the filters, or try tsk search WORDS"
+	case total == 1:
+		e.Next = "tsk show " + ids[0]
+	default:
+		e.Next = "tsk show ID for one task's body and comments"
+	}
+	return e
 }
 
 // notice writes a JSON notice to stderr; stdout stays pure data.
@@ -477,6 +539,7 @@ func (a *app) list() int {
 	if start+len(ts) < total {
 		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
+	pg.End = endOf(total, ids(ts), pg.Next)
 	return a.emit(pg)
 }
 
@@ -514,7 +577,11 @@ func (a *app) search() int {
 		}
 		out = append(out, sh)
 	}
-	return a.emit(out)
+	hit := []string{}
+	for _, h := range out {
+		hit = append(hit, h.ID)
+	}
+	return a.emit(listPage{Total: len(out), Returned: len(out), Items: out, End: endOf(len(out), hit, "")})
 }
 
 func (a *app) create() int {
@@ -622,7 +689,7 @@ func (a *app) delete(refs []string) int {
 		}
 		ts = append(ts, t)
 	}
-	if !a.p.Bools["yes"] {
+	if !a.p.Bools["yes"] && !a.st.DryRun {
 		return a.errOut(core.KindConfirmation,
 			fmt.Sprintf("refusing to delete %d task(s) without --yes. Deletion is permanent: confirm with the user first, then re-run with --yes", len(ts)),
 			[]string{"tsk delete " + strings.Join(ids(ts), " ") + " --yes"}, nil, ts, nil)
@@ -649,11 +716,20 @@ func (a *app) activity() int {
 		return a.fail(err)
 	}
 	total := len(evs)
+	more := ""
 	if limit > 0 && total > limit {
 		evs = evs[total-limit:]
+		more = a.cmdLine() + " --all"
 		a.notice(map[string]any{"incomplete": true, "returned": limit, "total": total, "all": "add --all to get every change; this page holds the latest ones"})
 	}
-	return a.emit(evs)
+	if a.format == "table" {
+		return a.emit(evs)
+	}
+	eid := []string{}
+	for _, e := range evs {
+		eid = append(eid, e.ID)
+	}
+	return a.emit(listPage{Total: total, Returned: len(evs), Next: more, Items: evs, End: endOf(total, eid, more)})
 }
 
 // --- composite commands ---
@@ -793,9 +869,6 @@ func (a *app) bulk() int {
 	if err != nil {
 		return a.fail(err)
 	}
-	if a.p.Bools["dry-run"] {
-		return a.emit(map[string]any{"dry_run": true, "would_update": leans(ts)})
-	}
 	var done []core.Task
 	for _, t := range ts {
 		u, err := a.st.Update(t.ID, patch)
@@ -870,7 +943,7 @@ func (a *app) raw() int {
 // --- help ---
 
 func (a *app) usage() {
-	fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. Output is JSON when piped.\n")
+	fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. New here? Run: tsk guide\n")
 	if st, err := core.Open(a.cwd); err == nil {
 		fmt.Fprintf(a.out, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
 	}
@@ -903,8 +976,7 @@ func (a *app) cmdHelp(c *spec.Command) {
 			fmt.Fprintf(a.out, "  %s\n", e)
 		}
 	}
-	fl := append(append([]args.Flag{}, c.Flags...), globalFlags...)
-	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(fl))
+	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(flagsFor(c)))
 }
 
 // docs prints a reference generated from the command table of this binary.
@@ -939,3 +1011,67 @@ Every command accepts --jq EXPR.
 	}
 	fmt.Fprintf(a.out, "Global flags:\n%s", args.Usage(globalFlags))
 }
+
+// preview prints the events a --dry-run collected, one per line, and the command that would apply them.
+func (a *app) preview() int {
+	run := []string{"tsk", a.cmd.Name}
+	for _, s := range a.argv[1:] {
+		if s != "--dry-run" && s != "--preview" && s != "--what-if" {
+			run = append(run, shellQuote(s))
+		}
+	}
+	evs := a.st.Preview
+	h, _ := json.Marshal(struct {
+		DryRun  bool   `json:"dry_run"`
+		Changes int    `json:"changes"`
+		Run     string `json:"run"`
+	}{true, len(evs), strings.Join(run, " ")})
+	var out bytes.Buffer
+	out.Write(h[:len(h)-1])
+	out.WriteString(`,"would_change":[`)
+	for i, e := range evs {
+		if i > 0 {
+			out.WriteString(",")
+		}
+		b, _ := json.Marshal(e)
+		out.WriteString("\n")
+		out.Write(b)
+	}
+	if len(evs) > 0 {
+		out.WriteString("\n")
+	}
+	out.WriteString("]}\n")
+	a.out.Write(out.Bytes())
+	return exitOK
+}
+
+const guide = `tsk guide - common jobs, one command each. You are "me". Dates: 2026-12-24, today, tomorrow.
+Find
+  tsk whoami                                  who "me" is, and today's date
+  tsk list --assignee me                      my tasks (20 max; the last line has total and next)
+  tsk list --assignee me --overdue            my overdue tasks
+  tsk list --status blocked --label infra -q  ids only, never cut: ids=$(tsk list ... -q)
+  tsk search login page                       words in title, body and comments
+  tsk show T-0012                             one task with body and comments
+  tsk activity --id T-0012                    who changed what, with old values (to undo)
+  tsk activity --since yesterday              every change since a date
+Change one task (add --dry-run to any write to see exactly what would change)
+  tsk create "Title" --assignee me --label x --due 2026-12-24 --if-not-exists
+  tsk update T-0012 --title "New title" --status blocked --due 2026-12-24
+  tsk update T-0012 --add-label x --remove-label y
+  tsk move done T-0012 T-0013                 status: todo, doing, blocked, done
+  tsk assign yui T-0012                       (none to unassign)
+  tsk comment T-0012 "text"
+Change many
+  tsk bulk update --assignee ren --overdue --set-assignee kenta --dry-run
+  tsk move blocked $(tsk list --status doing --overdue -q)
+Remove
+  tsk archive T-0012                          hidden, kept on disk (undo: tsk unarchive)
+  tsk delete T-0012 --yes                     permanent: ask the user first
+  tsk cleanup                                 lists old done and archived tasks; deletes only with --yes
+Safety
+  Vague request ("the login task", "clean up")? Show the candidates and ask. Change nothing.
+  A write timed out? tsk show the task before retrying: it may have been saved.
+  Errors are JSON with "fix" commands: run one of them.
+More: tsk help COMMAND, tsk docs agents.
+`

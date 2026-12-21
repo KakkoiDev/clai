@@ -125,6 +125,10 @@ func validateMetadata(user string, labels []string) error {
 // commit saves t and logs evs. With the commit-then-timeout fault configured,
 // the first commit in a workspace succeeds on disk and then reports a timeout.
 func (s *Store) commit(t Task, evs []Event) error {
+	if s.DryRun {
+		s.Preview = append(s.Preview, evs...)
+		return nil
+	}
 	if err := s.save(t); err != nil {
 		return err
 	}
@@ -308,6 +312,10 @@ func (s *Store) delete(ref string, confirmed bool) (Task, error) {
 	}
 	if !confirmed {
 		return t, Errf(KindConfirmation, "deleting %s needs confirmation", t.ID)
+	}
+	if s.DryRun {
+		s.Preview = append(s.Preview, Event{At: s.Now(), ID: t.ID, Actor: s.User(), Field: "deleted", From: t.Title})
+		return t, nil
 	}
 	if err := s.remove(t.ID); err != nil {
 		return t, err

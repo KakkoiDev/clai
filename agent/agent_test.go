@@ -3,9 +3,13 @@ package agent
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/KakkoiDev/clai/internal/spec"
 	"github.com/KakkoiDev/clai/internal/testws"
 )
 
@@ -123,5 +127,142 @@ func TestHelpNamesCurrentUser(t *testing.T) {
 	out, _, _ := run(t, dir)
 	if !strings.Contains(out, "mika") || !strings.Contains(out, "--assignee me --overdue") {
 		t.Fatalf("help:\n%s", out)
+	}
+}
+
+// v3 guide: one call gives a task-oriented cheat sheet; every command in it exists.
+func TestGuide(t *testing.T) {
+	dir := testws.New(t, 1)
+	out, e, code := run(t, dir, "guide")
+	if code != 0 {
+		t.Fatalf("code %d: %s", code, e)
+	}
+	ls := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(ls) > 30 {
+		t.Fatalf("%d lines", len(ls))
+	}
+	for _, want := range []string{"--assignee me", "--dry-run", "--if-not-exists", "tsk activity", "tsk comment", "-q", "tsk delete"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("guide lacks %q:\n%s", want, out)
+		}
+	}
+	for _, l := range ls {
+		i := strings.Index(l, "tsk ")
+		if i < 0 {
+			continue
+		}
+		name := strings.Fields(l[i+4:])[0]
+		if _, ok := spec.Lookup(name, true); !ok {
+			t.Fatalf("guide names unknown command %q in %q", name, l)
+		}
+	}
+	help, _, _ := run(t, dir)
+	if !strings.Contains(strings.SplitN(help, "\n", 2)[0], "tsk guide") {
+		t.Fatalf("help first line lacks tsk guide:\n%s", help)
+	}
+}
+
+func lastLine(s string) string {
+	ls := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	return ls[len(ls)-1]
+}
+
+// v3 totals: list-shaped output also ends with the totals and a next command, and stays one JSON value.
+func TestListsEndWithTotalsAndNext(t *testing.T) {
+	dir := testws.New(t, 25)
+	run(t, dir, "comment", "T-0003", "first note")
+	for _, c := range []struct {
+		argv []string
+		want []string
+	}{
+		{[]string{"list"}, []string{`"total":25`, `"returned":20`, `"next":"tsk list --all"`}},
+		{[]string{"list", "--text", "Task 3"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
+		{[]string{"list", "--assignee", "ren"}, []string{`"total":0`, `"next":"`}},
+		{[]string{"search", "note"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
+		{[]string{"activity", "--all"}, []string{`"total":26`, `"next":"`}},
+	} {
+		out, e, code := run(t, dir, c.argv...)
+		if code != 0 {
+			t.Fatalf("%v: %d %s", c.argv, code, e)
+		}
+		end := lastLine(out)
+		for _, w := range c.want {
+			if !strings.Contains(end, w) {
+				t.Fatalf("%v: last line %q lacks %s", c.argv, end, w)
+			}
+		}
+		var v map[string]any
+		if err := json.Unmarshal([]byte(out), &v); err != nil {
+			t.Fatalf("%v: not one JSON value: %v\n%s", c.argv, err, out)
+		}
+	}
+}
+
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	m := map[string]string{}
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := os.ReadFile(p)
+			m[p] = string(b)
+		}
+		return nil
+	})
+	return m
+}
+
+// v3 preview: --dry-run on every write shows field from/to and writes nothing.
+func TestDryRunOnEveryWrite(t *testing.T) {
+	dir := testws.New(t, 3)
+	before := snapshot(t, dir)
+	for _, c := range []struct {
+		argv []string
+		want []string
+	}{
+		{[]string{"update", "T-0001", "--status", "doing", "--due", "2026-12-24", "--dry-run"}, []string{`"field":"status"`, `"from":"todo"`, `"to":"doing"`, `"to":"2026-12-24"`}},
+		{[]string{"move", "done", "T-0001", "T-0002", "--dry-run"}, []string{`"id":"T-0001"`, `"id":"T-0002"`, `"to":"done"`}},
+		{[]string{"assign", "yui", "T-0003", "--dry-run"}, []string{`"from":"sora"`, `"to":"yui"`}},
+		{[]string{"comment", "T-0001", "hello", "--dry-run"}, []string{`"field":"comment"`, `"to":"hello"`}},
+		{[]string{"archive", "T-0002", "--dry-run"}, []string{`"field":"archived"`, `"to":"true"`}},
+		{[]string{"create", "New thing", "--assignee", "me", "--dry-run"}, []string{`"field":"created"`, `"id":"T-0004"`}},
+		{[]string{"delete", "T-0003", "--dry-run"}, []string{`"field":"deleted"`, `"from":"Task 3"`}},
+		{[]string{"bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--dry-run"}, []string{`"id":"T-0003"`, `"to":"blocked"`}},
+	} {
+		out, e, code := run(t, dir, c.argv...)
+		if code != 0 {
+			t.Fatalf("%v: %d %s", c.argv, code, e)
+		}
+		if !strings.Contains(out, `"dry_run":true`) || !strings.Contains(out, `"run":"tsk `) {
+			t.Fatalf("%v: %s", c.argv, out)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Fatalf("%v: lacks %s:\n%s", c.argv, w, out)
+			}
+		}
+		if strings.Contains(out, "--dry-run") {
+			t.Fatalf("%v: run command keeps --dry-run: %s", c.argv, out)
+		}
+	}
+	after := snapshot(t, dir)
+	if len(after) != len(before) {
+		t.Fatalf("files %d -> %d", len(before), len(after))
+	}
+	for p, b := range before {
+		if after[p] != b {
+			t.Fatalf("%s changed", p)
+		}
+	}
+}
+
+// The commit-then-timeout fault must not fire on a preview: the real write after it still sees the fault.
+func TestDryRunDoesNotConsumeFault(t *testing.T) {
+	dir := testws.New(t, 1)
+	os.WriteFile(filepath.Join(dir, ".tsk", "config"), []byte("user: mika\nclock: 2026-12-17T10:00:00Z\nfault: commit-then-timeout\n"), 0o644)
+	if _, e, code := run(t, dir, "comment", "T-0001", "x", "--dry-run"); code != 0 {
+		t.Fatalf("dry run: %d %s", code, e)
+	}
+	if _, _, code := run(t, dir, "comment", "T-0001", "x"); code != 5 {
+		t.Fatalf("real write after preview: code %d, want 5 (timeout)", code)
 	}
 }

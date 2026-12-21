@@ -102,6 +102,7 @@ var Commands = []Command{
 			args.Flag{Name: "remove-label", Multi: true, Value: "LABEL", Help: "remove a label"},
 			args.Flag{Name: "dry-run", Bool: true, Help: "show what would change"}),
 		Examples: []string{"tsk bulk update --status doing --overdue --set-status blocked --dry-run"}},
+	{Name: "guide", Aliases: []string{"cheatsheet", "howto", "quickstart"}, Summary: "Common jobs, one command each (start here)", AgentOnly: true},
 	{Name: "docs", Args: "agents", Summary: "Print the full command reference for agents", AgentOnly: true},
 	{Name: "raw", Args: "get|set ID FIELD [VALUE]", Summary: "Read or write one field directly (escape hatch)", AgentOnly: true},
 }
