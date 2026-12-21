@@ -1,7 +1,9 @@
 package human
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/KakkoiDev/clai/internal/testws"
@@ -42,6 +44,21 @@ func TestUnexpectedArgumentsAreRejected(t *testing.T) {
 	for _, argv := range [][]string{{"help", "list", "ignored"}, {"list", "T-0001"}, {"export", "unexpected"}, {"activity", "T-0001"}, {"create", "ignored", "--title", "actual"}} {
 		if _, errw, code := run(t, dir, argv...); code != 2 {
 			t.Errorf("ignored arguments %v: %d %s", argv, code, errw)
+		}
+	}
+}
+
+type brokenOutput struct{}
+
+func (brokenOutput) Write([]byte) (int, error) { return 0, errors.New("output closed") }
+
+func TestOutputFailureReturnsNonzero(t *testing.T) {
+	dir := testws.New(t, 1)
+	for _, argv := range [][]string{{"export"}, {"list", "--json"}, {"list", "-q"}, {"show", "T-0001"}, {"help"}} {
+		var errw bytes.Buffer
+		a := &app{out: brokenOutput{}, errw: &errw, cwd: dir}
+		if code := a.run(argv); code != exitFail {
+			t.Errorf("%v swallowed output error: %d %s", argv, code, errw.String())
 		}
 	}
 }

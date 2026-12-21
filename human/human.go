@@ -48,7 +48,15 @@ func Main() int {
 	return a.run(os.Args[1:])
 }
 
-func (a *app) run(argv []string) int {
+func (a *app) run(argv []string) (code int) {
+	w := &render.CheckedWriter{Writer: a.out}
+	a.out = w
+	defer func() {
+		a.out = w.Writer
+		if w.Err != nil && code == exitOK {
+			code = a.fail(core.Errf(core.KindUnavailable, "cannot write output: %v", w.Err))
+		}
+	}()
 	if len(argv) == 0 {
 		a.usage(a.out)
 		return exitOK
