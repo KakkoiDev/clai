@@ -82,7 +82,17 @@ func Parse(argv []string, flags []Flag, useAliases bool) (*Parsed, error) {
 		name, val, hasVal := strings.Cut(a, "=")
 		f, ok := byName[name]
 		if !ok {
-			return nil, &UnknownFlagError{Flag: name, Suggest: Closest(strings.TrimLeft(name, "-"), names(flags), 2)}
+			bare := strings.TrimLeft(name, "-")
+			var sug []string
+			for _, fl := range flags {
+				for _, al := range fl.Aliases {
+					if al == bare {
+						sug = append(sug, fl.Name)
+					}
+				}
+			}
+			sug = append(sug, Closest(bare, names(flags), 2)...)
+			return nil, &UnknownFlagError{Flag: name, Suggest: sug}
 		}
 		p.Seen[f.Name] = true
 		p.Origin[f.Name] = name

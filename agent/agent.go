@@ -6,6 +6,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -121,6 +122,10 @@ func (a *app) run(argv []string) int {
 		fmt.Fprintln(a.out, "tsk 1.0.0")
 		return exitOK
 	}
+	if rw, ok := spec.Rewrite(argv); ok {
+		argv = rw
+		a.argv = argv
+	}
 	name := argv[0]
 	cmd, ok := spec.Lookup(name, true)
 	if !ok {
@@ -222,7 +227,7 @@ func (a *app) run(argv []string) int {
 		no := false
 		return a.multi("", func(id, _ string) (core.Task, error) { return st.Update(id, core.Patch{Archived: &no}) })
 	case "delete":
-		return a.delete(p.Pos)
+		return a.delete(spec.SplitIDs(p.Pos))
 	case "activity":
 		return a.activity()
 	case "export":
@@ -295,10 +300,69 @@ func (a *app) emit(v any) int {
 		}
 		return exitOK
 	}
+	if b, ok := lines(v); ok {
+		a.out.Write(b)
+		return exitOK
+	}
 	enc := json.NewEncoder(a.out)
 	enc.SetIndent("", "  ")
 	enc.Encode(v)
 	return exitOK
+}
+
+// lines renders a list one element per line, and a listPage as its header
+// fields on the first line followed by its items one per line, so that
+// `head` and `grep` keep whole records and the total.
+func lines(v any) ([]byte, bool) {
+	var hdr []byte
+	var items any = v
+	if pg, ok := v.(listPage); ok {
+		h, _ := json.Marshal(struct {
+			Total    int    `json:"total"`
+			Returned int    `json:"returned"`
+			Next     string `json:"next,omitempty"`
+		}{pg.Total, pg.Returned, pg.Next})
+		hdr, items = h[:len(h)-1], pg.Items
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		return nil, false
+	}
+	var raw []json.RawMessage
+	if json.Unmarshal(b, &raw) != nil {
+		return nil, false
+	}
+	var out bytes.Buffer
+	if hdr != nil {
+		out.Write(hdr)
+		out.WriteString(`,"items":[`)
+	} else {
+		out.WriteString("[")
+	}
+	for i, r := range raw {
+		if i > 0 {
+			out.WriteString(",")
+		}
+		out.WriteString("\n")
+		out.Write(r)
+	}
+	if len(raw) > 0 {
+		out.WriteString("\n")
+	}
+	out.WriteString("]")
+	if hdr != nil {
+		out.WriteString("}")
+	}
+	out.WriteString("\n")
+	return out.Bytes(), true
+}
+
+// listPage is the list response: the total is in the data, on the first line.
+type listPage struct {
+	Total    int    `json:"total"`
+	Returned int    `json:"returned"`
+	Next     string `json:"next,omitempty"`
+	Items    any    `json:"items"`
 }
 
 // notice writes a JSON notice to stderr; stdout stays pure data.
@@ -332,10 +396,7 @@ func leans(ts []core.Task) []lean {
 func (a *app) page(n int, total int, start int) {
 	if start+n < total {
 		next := start + n
-		cmd := "tsk " + a.cmd.Name
-		for _, s := range a.argv[1:] {
-			cmd += " " + shellQuote(s)
-		}
+		cmd := a.cmdLine()
 		a.notice(map[string]any{"incomplete": true, "returned": n, "total": total, "next_cursor": strconv.Itoa(next),
 			"next": cmd + " --cursor " + strconv.Itoa(next), "all": "add --all to get every result in one call"})
 	}
@@ -378,19 +439,37 @@ func (a *app) list() int {
 	if limit > 0 && len(ts) > limit {
 		ts = ts[:limit]
 	}
-	if a.p.Bools["quiet"] {
-		ids := []string{}
+	if a.p.Bools["quiet"] && a.jq == nil && a.p.Str("format") == "" && !a.p.Bools["json"] {
 		for _, t := range ts {
-			ids = append(ids, t.ID)
+			fmt.Fprintln(a.out, t.ID)
 		}
-		a.emit(ids)
-	} else if a.p.Bools["full"] {
-		a.emit(ts)
-	} else {
-		a.emit(leans(ts))
+		a.page(len(ts), total, start)
+		return exitOK
 	}
-	a.page(len(ts), total, start)
-	return exitOK
+	var items any = leans(ts)
+	if a.p.Bools["quiet"] {
+		items = ids(ts)
+	} else if a.p.Bools["full"] {
+		items = ts
+	}
+	if a.format == "table" {
+		a.emit(items)
+		a.page(len(ts), total, start)
+		return exitOK
+	}
+	pg := listPage{Total: total, Returned: len(ts), Items: items}
+	if start+len(ts) < total {
+		pg.Next = a.cmdLine() + " --all"
+	}
+	return a.emit(pg)
+}
+
+func (a *app) cmdLine() string {
+	cmd := "tsk " + a.cmd.Name
+	for _, s := range a.argv[1:] {
+		cmd += " " + shellQuote(s)
+	}
+	return cmd
 }
 
 type searchHit struct {
@@ -465,18 +544,13 @@ func (a *app) update() int {
 // value comes first; the agent front-end also accepts it after the ids when
 // the first argument is an id.
 func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int {
-	pos := a.p.Pos
+	pos := spec.SplitIDs(a.p.Pos)
 	v := ""
 	if value != "" {
-		if len(pos) < 2 {
+		v, pos = spec.ValueAndIDs(a.p.Pos)
+		if len(pos) == 0 {
 			return a.missing(value+" and task id", fmt.Sprintf("tsk %s %s", a.cmd.Name, a.cmd.Args))
 		}
-		if _, isID := core.NormalizeID(pos[0]); isID {
-			if _, lastID := core.NormalizeID(pos[len(pos)-1]); !lastID {
-				pos = append([]string{pos[len(pos)-1]}, pos[:len(pos)-1]...)
-			}
-		}
-		v, pos = pos[0], pos[1:]
 	} else if len(pos) == 0 {
 		return a.missing("task id", fmt.Sprintf("tsk %s T-0012", a.cmd.Name))
 	}
@@ -774,10 +848,14 @@ func (a *app) raw() int {
 // --- help ---
 
 func (a *app) usage() {
-	fmt.Fprint(a.out, `tsk - a task board kept as Markdown files. Output is JSON when piped.
-
+	fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. Output is JSON when piped.\n")
+	if st, err := core.Open(a.cwd); err == nil {
+		fmt.Fprintf(a.out, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
+	}
+	fmt.Fprint(a.out, `
 Examples:
   tsk list --assignee me            your tasks
+  tsk list --assignee me --overdue  your overdue tasks
   tsk show T-0012                   one task with comments
   tsk search csv export             find tasks by words
   tsk create "Fix login" --label auth
@@ -811,8 +889,10 @@ func (a *app) cmdHelp(c *spec.Command) {
 func (a *app) docs() {
 	fmt.Fprint(a.out, "# tsk reference for agents\n\n")
 	fmt.Fprint(a.out, `Output: JSON on stdout when piped; notices and errors are JSON on stderr.
-Lists return a lean shape (no body/comments; add --full). Lists stop at 20 by default:
-a stderr notice {"notice":{"incomplete":true,"total":N,...}} says so; use --all or --cursor.
+list returns {"total":N,"returned":M,"next":"<command for the rest>","items":[...]}, the
+header on the first line and one task per line. Items are lean (no body/comments; add --full).
+list stops at 20 by default: when returned < total, run "next" or add --all.
+list -q prints ids one per line, never truncated: ids=$(tsk list ... -q).
 Errors: {"error":{"kind","message","fix":[commands],"did_you_mean","candidates"}}.
 Exit codes: 0 ok, 1 bad input or confirmation required, 3 not found, 4 conflict, 5 timeout, 6 unavailable.
 Dates: YYYY-MM-DD, today, yesterday, tomorrow, monday..sunday (most recent), 3d, 2w.

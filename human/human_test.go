@@ -1,0 +1,94 @@
+package human
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/KakkoiDev/clai/internal/testws"
+)
+
+func run(t *testing.T, dir string, argv ...string) (string, string, int) {
+	t.Helper()
+	var out, errw bytes.Buffer
+	a := &app{stdin: strings.NewReader(""), out: &out, errw: &errw, cwd: dir}
+	code := a.run(argv)
+	return out.String(), errw.String(), code
+}
+
+func TestIDsInOneArgument(t *testing.T) {
+	dir := testws.New(t, 3)
+	if _, e, code := run(t, dir, "archive", "T-0001 T-0002\nT-0003"); code != 0 {
+		t.Fatalf("code %d: %s", code, e)
+	}
+	for _, id := range []string{"T-0001", "T-0002", "T-0003"} {
+		if !testws.Get(t, dir, id).Archived {
+			t.Fatalf("%s not archived", id)
+		}
+	}
+}
+
+// H1/12: `tsk move T-0022 doing`, `tsk assign T-0005 sora`.
+func TestValueAfterIDs(t *testing.T) {
+	dir := testws.New(t, 2)
+	if _, e, code := run(t, dir, "move", "T-0001", "doing"); code != 0 || testws.Get(t, dir, "T-0001").Status != "doing" {
+		t.Fatalf("move: %d %s", code, e)
+	}
+	if _, e, code := run(t, dir, "assign", "T-0002", "ren"); code != 0 || testws.Get(t, dir, "T-0002").Assignee != "ren" {
+		t.Fatalf("assign: %d %s", code, e)
+	}
+}
+
+// clig: suggest the command, do not run it.
+func TestGuessedCommandSuggestsCanonical(t *testing.T) {
+	dir := testws.New(t, 1)
+	_, e, code := run(t, dir, "done", "T-0001")
+	if code != 2 || !strings.Contains(e, "tsk move done T-0001") {
+		t.Fatalf("%d %q", code, e)
+	}
+	if testws.Get(t, dir, "T-0001").Status == "done" {
+		t.Fatal("ran the guessed command")
+	}
+	_, e, code = run(t, dir, "comment", "list", "T-0001")
+	if code != 2 || !strings.Contains(e, "tsk show T-0001") {
+		t.Fatalf("comment list: %d %q", code, e)
+	}
+}
+
+func TestDeleteAcceptsYes(t *testing.T) {
+	dir := testws.New(t, 1)
+	if _, e, code := run(t, dir, "delete", "T-0001", "--yes"); code != 0 {
+		t.Fatalf("%d %s", code, e)
+	}
+}
+
+func TestUnknownFlagSuggestsCanonicalForAlias(t *testing.T) {
+	dir := testws.New(t, 1)
+	_, e, code := run(t, dir, "activity", "--since", "monday")
+	if code != 2 || !strings.Contains(e, "--modified-after") {
+		t.Fatalf("%d %q", code, e)
+	}
+}
+
+func TestSearchAcceptsAll(t *testing.T) {
+	dir := testws.New(t, 2)
+	if _, e, code := run(t, dir, "search", "task", "--all"); code != 0 {
+		t.Fatalf("%d %s", code, e)
+	}
+}
+
+func TestQuietIsNotTruncated(t *testing.T) {
+	dir := testws.New(t, 25)
+	out, _, _ := run(t, dir, "list", "-q")
+	if n := strings.Count(out, "\n"); n != 25 {
+		t.Fatalf("got %d ids", n)
+	}
+}
+
+func TestHelpNamesCurrentUser(t *testing.T) {
+	dir := testws.New(t, 1)
+	out, _, _ := run(t, dir)
+	if !strings.Contains(out, "mika") || !strings.Contains(out, "--assignee me --overdue") {
+		t.Fatalf("help:\n%s", out)
+	}
+}

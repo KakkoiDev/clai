@@ -58,7 +58,7 @@ var Commands = []Command{
 	{Name: "show", Aliases: []string{"get", "view", "cat", "info", "read", "describe"}, Args: "ID", Summary: "Show one task with its comments",
 		Examples: []string{"tsk show T-0012"}},
 	{Name: "search", Aliases: []string{"grep", "lookup"}, Args: "WORDS...", Summary: "Find tasks by words in title, body or comments",
-		Flags: []args.Flag{fInclArch}, Examples: []string{"tsk search csv export"}},
+		Flags: []args.Flag{fInclArch, fAll}, Examples: []string{"tsk search csv export"}},
 	{Name: "create", Aliases: []string{"new", "add", "make"}, Args: "[TITLE]", Summary: "Create a task",
 		Flags:    []args.Flag{fTitle, fCStatus, fAssignee, fCLabel, fDue, fBody},
 		Examples: []string{`tsk create "Fix login redirect" --assignee sora --label auth --due friday`}},
@@ -163,7 +163,7 @@ func Filter(p *args.Parsed, now time.Time) (core.Filter, error) {
 
 // Limit returns the list limit: 0 means none.
 func Limit(p *args.Parsed) (int, error) {
-	if p.Bools["all"] {
+	if p.Bools["all"] || p.Bools["quiet"] && !p.Has("limit") {
 		return 0, nil
 	}
 	if v := p.Str("limit"); v != "" {
@@ -174,4 +174,84 @@ func Limit(p *args.Parsed) (int, error) {
 		return n, nil
 	}
 	return 20, nil
+}
+
+// SplitIDs expands an argument that holds several whitespace-separated ids
+// ("T-1 T-2", or "$(tsk list -q)" in a shell that does not split words).
+// An argument with any non-id word is kept whole: it may be a title.
+func SplitIDs(pos []string) []string {
+	var out []string
+	for _, a := range pos {
+		f := strings.Fields(a)
+		ok := len(f) > 1
+		for _, w := range f {
+			if _, isID := core.NormalizeID(w); !isID {
+				ok = false
+			}
+		}
+		if ok {
+			out = append(out, f...)
+		} else {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// ValueAndIDs splits "VALUE ID..." (move STATUS IDS, assign USER IDS). It also
+// accepts the value last ("ID... VALUE") when the first argument is an id and
+// the last is not.
+func ValueAndIDs(pos []string) (string, []string) {
+	pos = SplitIDs(pos)
+	if len(pos) == 0 {
+		return "", nil
+	}
+	if _, firstID := core.NormalizeID(pos[0]); firstID && len(pos) > 1 {
+		if _, lastID := core.NormalizeID(pos[len(pos)-1]); !lastID {
+			return pos[len(pos)-1], pos[:len(pos)-1]
+		}
+	}
+	return pos[0], pos[1:]
+}
+
+var statusVerbs = map[string]string{"done": "done", "complete": "done", "close": "done", "finish": "done",
+	"start": "doing", "begin": "doing", "block": "blocked", "reopen": "todo"}
+
+// Rewrite maps commands agents guess (done ID, label add ID L, comments ID,
+// comment list ID) to the canonical command line. ok is false when argv is
+// not one of them.
+func Rewrite(argv []string) ([]string, bool) {
+	if len(argv) < 2 {
+		return nil, false
+	}
+	rest := argv[1:]
+	switch argv[0] {
+	case "label", "labels", "tag":
+		flag := "--add-label"
+		switch rest[0] {
+		case "add":
+			rest = rest[1:]
+		case "remove", "rm", "delete":
+			flag, rest = "--remove-label", rest[1:]
+		}
+		if len(rest) < 2 {
+			return nil, false
+		}
+		out := []string{"update", rest[0]}
+		for _, l := range rest[1:] {
+			out = append(out, flag, l)
+		}
+		return out, true
+	case "comments":
+		return append([]string{"show"}, rest...), true
+	case "comment":
+		if (rest[0] == "list" || rest[0] == "ls" || rest[0] == "show") && len(rest) > 1 {
+			return append([]string{"show"}, rest[1:]...), true
+		}
+		return nil, false
+	}
+	if st, ok := statusVerbs[argv[0]]; ok {
+		return append([]string{"move", st}, rest...), true
+	}
+	return nil, false
 }

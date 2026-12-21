@@ -37,6 +37,7 @@ type app struct {
 var globalFlags = []args.Flag{
 	{Name: "json", Bool: true, Help: "print JSON instead of text"},
 	{Name: "force", Short: "f", Bool: true, Help: "do not ask for confirmation"},
+	{Name: "yes", Short: "y", Bool: true, Help: "same as --force"},
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 	{Name: "no-pager", Bool: true, Help: "never pipe output through a pager"},
 }
@@ -60,6 +61,14 @@ func (a *app) run(argv []string) int {
 	if name == "--version" {
 		fmt.Fprintln(a.out, "tsk 1.0.0")
 		return exitOK
+	}
+	if rw, ok := spec.Rewrite(argv); ok {
+		shown := argv[0]
+		if shown == "comment" {
+			shown += " " + argv[1]
+		}
+		fmt.Fprintf(a.errw, "Error: unknown command %q.\nDid you mean: tsk %s\n", shown, strings.Join(rw, " "))
+		return exitUsage
 	}
 	cmd, ok := spec.Lookup(name, false)
 	if !ok {
@@ -366,13 +375,13 @@ func (a *app) update() int {
 // multi runs fn on each id; a leading VALUE argument is required when
 // valueName is set (move STATUS IDS, assign USER IDS).
 func (a *app) multi(valueName string, fn func(id, v string) (core.Task, error), verb string) int {
-	pos := a.p.Pos
+	pos := spec.SplitIDs(a.p.Pos)
 	v := ""
 	if valueName != "" {
 		if len(pos) == 0 {
 			return a.usageErr("missing "+strings.ToLower(valueName), fmt.Sprintf("Usage: tsk %s %s", a.cmd.Name, a.cmd.Args))
 		}
-		v, pos = pos[0], pos[1:]
+		v, pos = spec.ValueAndIDs(a.p.Pos)
 	}
 	if len(pos) == 0 {
 		return a.usageErr("missing task id", fmt.Sprintf("Usage: tsk %s %s", a.cmd.Name, a.cmd.Args))
@@ -423,7 +432,7 @@ func (a *app) comment() int {
 }
 
 func (a *app) delete() int {
-	ids := a.p.Pos
+	ids := spec.SplitIDs(a.p.Pos)
 	if len(ids) == 0 {
 		return a.usageErr("missing task id", "Usage: tsk delete ID...")
 	}
@@ -435,7 +444,7 @@ func (a *app) delete() int {
 		}
 		ts = append(ts, t)
 	}
-	if !a.p.Bools["force"] {
+	if !a.p.Bools["force"] && !a.p.Bools["yes"] {
 		if !a.inTTY {
 			fmt.Fprintf(a.errw, "Error: refusing to delete %d task(s) without confirmation.\nRe-run with --force to delete them.\n", len(ts))
 			return exitFail
@@ -491,10 +500,14 @@ func (a *app) activity() int {
 }
 
 func (a *app) usage(w io.Writer) {
-	fmt.Fprint(w, `tsk - a task board kept as Markdown files
-
+	fmt.Fprint(w, "tsk - a task board kept as Markdown files\n")
+	if st, err := core.Open(a.cwd); err == nil {
+		fmt.Fprintf(w, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
+	}
+	fmt.Fprint(w, `
 Examples:
   tsk list --assignee me            your tasks
+  tsk list --assignee me --overdue  your overdue tasks
   tsk show T-0012                   one task with comments
   tsk search csv export             find tasks by words
   tsk create "Fix login" --label auth
