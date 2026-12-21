@@ -43,7 +43,10 @@ func main() {
 	if err := os.MkdirAll(filepath.Join(root, "tasks"), 0o755); err != nil {
 		panic(err)
 	}
-	os.WriteFile(filepath.Join(root, "config"), []byte("user: mika\nclock: "+now.Format(time.RFC3339)+"\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(root, "config"), []byte("user: mika\nclock: "+now.Format(time.RFC3339)+"\n"), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	tasks, evs := build()
 	for _, t := range tasks {
 		if err := os.WriteFile(filepath.Join(root, "tasks", t.ID+".md"), []byte(core.FormatTask(t)), 0o644); err != nil {
@@ -55,7 +58,10 @@ func main() {
 	for _, e := range evs {
 		fmt.Fprintf(&b, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, e.From, e.To)
 	}
-	os.WriteFile(filepath.Join(root, "activity.log"), []byte(b.String()), 0o644)
+	if err := os.WriteFile(filepath.Join(root, "activity.log"), []byte(b.String()), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
 
 func day(d int, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, time.UTC) }
