@@ -791,6 +791,7 @@ func (a *app) update() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	a.notice(map[string]any{"inspect": "tsk show " + t.ID, "message": "inspect the saved task against your request"})
 	return a.emit(t)
 }
 

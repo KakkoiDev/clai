@@ -404,6 +404,7 @@ func (a *app) update() int {
 		return a.json(t)
 	}
 	fmt.Fprintf(a.out, "Updated %s %q\n", t.ID, t.Title)
+	fmt.Fprintf(a.errw, "Inspect with: tsk show %s\n", t.ID)
 	return exitOK
 }
 
