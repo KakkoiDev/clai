@@ -50,8 +50,14 @@ func Init(dir, user string) (*Store, error) {
 		return nil, err
 	}
 	p := filepath.Join(dir, DirName)
-	if _, err := os.Stat(p); err == nil {
-		return nil, Errf(KindConflict, "workspace already exists at %s", p)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, Errf(KindUnavailable, "cannot create workspace parent: %v", err)
+	}
+	if err := os.Mkdir(p, 0o755); err != nil {
+		if os.IsExist(err) {
+			return nil, Errf(KindConflict, "workspace already exists at %s", p)
+		}
+		return nil, Errf(KindUnavailable, "cannot create workspace: %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(p, "tasks"), 0o755); err != nil {
 		return nil, Errf(KindUnavailable, "cannot create workspace: %v", err)
