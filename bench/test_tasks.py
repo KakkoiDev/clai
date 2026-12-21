@@ -1,5 +1,6 @@
 """Checker tests on real answers from main-v1. Run: python3 -m unittest bench/test_tasks.py"""
 
+import copy
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,17 @@ class H2(unittest.TestCase):
 
     def test_lists_commented_task(self):
         self.assertFalse(self.check("Your overdue tasks with no comments: T-0015, T-0018, T-0019."))
+
+
+class H3(unittest.TestCase):
+    def test_every_includes_already_archived_tasks(self):
+        before=fixture();after=copy.deepcopy(before)
+        for t in after.values():
+            if t['assignee']=='ren' and t['status']=='done':
+                t.update(assignee='',archived=True,raw=t['raw']+'\nchanged')
+        self.assertTrue(tasks.h3(before,after,'',None)['ok'])
+        after['T-0029']['assignee']='ren'
+        self.assertFalse(tasks.h3(before,after,'',None)['ok'])
 
 
 if __name__ == "__main__":

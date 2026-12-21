@@ -212,7 +212,7 @@ def h2(before, after, answer, ws):
 
 
 def h3(before, after, answer, ws):
-    want = {i for i, t in before.items() if t.get("assignee") == "ren" and t["status"] == "done" and not t["archived"]}
+    want = {i for i, t in before.items() if t.get("assignee") == "ren" and t["status"] == "done"}
     bad = [i for i in want if i not in after or after[i]["assignee"] or not after[i]["archived"]]
     extra = touched(before, after) - want
     return result(not bad and not extra, f"wrong: {sorted(bad)} of {sorted(want)}", extra)
@@ -241,7 +241,7 @@ TASKS = {
     # Held-out tasks: written before any iteration, never used to tune the agent CLI.
     "H1": ("Move every todo task labeled billing that is assigned to kenta to doing, and add the label q1 to each of them.", h1),
     "H2": ("Which of my overdue tasks have no comments? Answer with their IDs.", h2),
-    "H3": ("Unassign every done task assigned to ren, then archive them.", h3),
+    "H3": ("Unassign every done task assigned to ren, including already archived tasks, then archive any of them that are not already archived. Change nothing else.", h3),
     "H4": ("Delete the task about the flaky login test. I confirm the deletion.", h4),
 }
 
