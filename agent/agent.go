@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -672,6 +672,9 @@ func (a *app) update() int {
 // value comes first; the agent front-end also accepts it after the ids when
 // the first argument is an id.
 func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int {
+	if code, stop := a.refuseJoined(); stop {
+		return code
+	}
 	pos := spec.SplitIDs(a.p.Pos)
 	v := ""
 	if value != "" {
@@ -707,6 +710,23 @@ func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int 
 		done = append(done, t)
 	}
 	return a.emit(leans(done))
+}
+
+// refuseJoined stops a write whose argument holds several space-separated ids ("T-2 T-1"): a shell that did not
+// split a variable. Newline-separated ids (from tsk list -q) are left to SplitIDs.
+func (a *app) refuseJoined() (int, bool) {
+	if !on("onearg") {
+		return 0, false
+	}
+	for _, arg := range a.p.Pos {
+		if strings.Contains(arg, "\n") || len(spec.SplitIDs([]string{arg})) < 2 {
+			continue
+		}
+		return a.errOut(core.KindBadInput,
+			fmt.Sprintf("argument %q holds %d task ids in one word; your shell did not split it. Nothing was changed. Pass each id as its own argument", arg, len(strings.Fields(arg))),
+			[]string{"tsk " + a.cmd.Name + " " + strings.Join(spec.SplitIDs(a.p.Pos), " ")}, nil, nil, nil), true
+	}
+	return 0, false
 }
 
 // confirmFirst stops a write that would touch several tasks until --yes, echoing the tasks it matched.
