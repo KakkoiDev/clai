@@ -30,6 +30,16 @@ func main() {
 		os.Exit(2)
 	}
 	root := filepath.Join(*out, core.DirName)
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	// Seeding is a new-workspace operation. Never replace a user's config,
+	// task files or activity log when the destination already exists.
+	if err := os.Mkdir(root, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot create seed workspace:", err)
+		os.Exit(1)
+	}
 	if err := os.MkdirAll(filepath.Join(root, "tasks"), 0o755); err != nil {
 		panic(err)
 	}
