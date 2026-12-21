@@ -19,6 +19,19 @@ type CreateSpec struct {
 // unarchived task is a conflict unless ifNotExists, which returns the existing
 // task with created=false.
 func (s *Store) Create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
+	var t Task
+	var created bool
+	err := s.write(func() (err error) {
+		t, created, err = s.create(c, ifNotExists)
+		return err
+	})
+	return t, created, err
+}
+
+func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
+	if err := validateMetadata(c.Assignee, c.Labels); err != nil {
+		return Task{}, false, err
+	}
 	c.Title = oneLine(c.Title)
 	if c.Title == "" {
 		return Task{}, false, Errf(KindBadInput, "a title is required")
@@ -47,8 +60,19 @@ func (s *Store) Create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 		return Task{}, false, err
 	}
 	now := s.Now()
+	assignee := s.resolveUser(c.Assignee)
+	if assignee == "none" {
+		assignee = ""
+	}
+	id, err := s.nextID()
+	if err != nil {
+		return Task{}, false, err
+	}
+	if _, ok := NormalizeID(id); !ok {
+		return Task{}, false, Errf(KindConflict, "task id range exhausted; cannot create another task")
+	}
 	t := Task{
-		ID: s.nextID(), Title: c.Title, Status: c.Status, Assignee: s.resolveUser(c.Assignee),
+		ID: id, Title: c.Title, Status: c.Status, Assignee: assignee,
 		Labels: normLabels(c.Labels), Due: due, Created: now, Updated: now, Body: c.Body, Comments: []Comment{},
 	}
 	if err := s.commit(t, []Event{{At: now, ID: t.ID, Actor: s.User(), Field: "created", To: t.Title}}); err != nil {
@@ -84,6 +108,20 @@ func normLabels(ls []string) []string {
 	return out
 }
 
+// These fields are stored on one frontmatter/log line. Reject separators
+// before a mutation instead of letting them change unrelated task fields.
+func validateMetadata(user string, labels []string) error {
+	if strings.ContainsAny(user, "\r\n\t") || strings.Contains(user, ": ") {
+		return Errf(KindBadInput, "user cannot contain line breaks, tabs or ': '")
+	}
+	for _, label := range labels {
+		if strings.ContainsAny(label, "\r\n\t") {
+			return Errf(KindBadInput, "labels cannot contain line breaks or tabs")
+		}
+	}
+	return nil
+}
+
 // commit saves t and logs evs. With the commit-then-timeout fault configured,
 // the first commit in a workspace succeeds on disk and then reports a timeout.
 func (s *Store) commit(t Task, evs []Event) error {
@@ -115,9 +153,49 @@ func (p Patch) Empty() bool {
 		p.Archived == nil && len(p.AddLabels) == 0 && len(p.RemoveLabels) == 0
 }
 
+// ValidatePatch checks field values even when a bulk selection is empty or
+// being previewed. It performs no writes.
+func (s *Store) ValidatePatch(p Patch) error {
+	if p.Empty() {
+		return Errf(KindBadInput, "nothing to update: pass at least one field to change")
+	}
+	if p.Title != nil && oneLine(*p.Title) == "" {
+		return Errf(KindBadInput, "title cannot be empty")
+	}
+	if p.Status != nil {
+		v := strings.ToLower(strings.TrimSpace(*p.Status))
+		if !ValidStatus(v) {
+			return Errf(KindBadInput, "invalid status %q: valid statuses are %s", v, strings.Join(Statuses, ", "))
+		}
+	}
+	if p.Due != nil {
+		if _, err := s.normDue(*p.Due); err != nil {
+			return err
+		}
+	}
+	user := ""
+	if p.Assignee != nil {
+		user = *p.Assignee
+	}
+	return validateMetadata(user, append(append([]string{}, p.AddLabels...), p.RemoveLabels...))
+}
+
 // Update applies p to the task ref. Unchanged fields record no event; a patch
 // that changes nothing leaves the file untouched.
 func (s *Store) Update(ref string, p Patch) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.update(ref, p); return err })
+	return t, err
+}
+
+func (s *Store) update(ref string, p Patch) (Task, error) {
+	user := ""
+	if p.Assignee != nil {
+		user = *p.Assignee
+	}
+	if err := validateMetadata(user, append(append([]string{}, p.AddLabels...), p.RemoveLabels...)); err != nil {
+		return Task{}, err
+	}
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err
@@ -195,6 +273,12 @@ func (s *Store) Update(ref string, p Patch) (Task, error) {
 }
 
 func (s *Store) Comment(ref, text string) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.comment(ref, text); return err })
+	return t, err
+}
+
+func (s *Store) comment(ref, text string) (Task, error) {
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err
@@ -212,6 +296,12 @@ func (s *Store) Comment(ref, text string) (Task, error) {
 // Delete removes a task file. confirmed must come from the front-end's
 // confirmation step; without it the core refuses.
 func (s *Store) Delete(ref string, confirmed bool) (Task, error) {
+	var t Task
+	err := s.write(func() (err error) { t, err = s.delete(ref, confirmed); return err })
+	return t, err
+}
+
+func (s *Store) delete(ref string, confirmed bool) (Task, error) {
 	t, err := s.Get(ref)
 	if err != nil {
 		return Task{}, err

@@ -15,6 +15,25 @@ import (
 
 func IsTTY(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
+// CheckedWriter records output failures even when a renderer cannot return
+// them directly. Front-ends use it to avoid reporting a successful export
+// when its destination is full or closed.
+type CheckedWriter struct {
+	io.Writer
+	Err error
+}
+
+func (w *CheckedWriter) Write(p []byte) (int, error) {
+	n, err := w.Writer.Write(p)
+	if err == nil && n < len(p) {
+		err = io.ErrShortWrite
+	}
+	if w.Err == nil {
+		w.Err = err
+	}
+	return n, err
+}
+
 func Table(w io.Writer, ts []core.Task, now time.Time) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "ID\tSTATUS\tASSIGNEE\tDUE\tLABELS\tTITLE")

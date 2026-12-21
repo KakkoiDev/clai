@@ -3,6 +3,7 @@ package core
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -45,9 +46,18 @@ func Open(dir string) (*Store, error) {
 }
 
 func Init(dir, user string) (*Store, error) {
+	if err := validateMetadata(user, nil); err != nil {
+		return nil, err
+	}
 	p := filepath.Join(dir, DirName)
-	if _, err := os.Stat(p); err == nil {
-		return nil, Errf(KindConflict, "workspace already exists at %s", p)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, Errf(KindUnavailable, "cannot create workspace parent: %v", err)
+	}
+	if err := os.Mkdir(p, 0o755); err != nil {
+		if os.IsExist(err) {
+			return nil, Errf(KindConflict, "workspace already exists at %s", p)
+		}
+		return nil, Errf(KindUnavailable, "cannot create workspace: %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(p, "tasks"), 0o755); err != nil {
 		return nil, Errf(KindUnavailable, "cannot create workspace: %v", err)
@@ -59,8 +69,35 @@ func Init(dir, user string) (*Store, error) {
 }
 
 func load(root string) (*Store, error) {
+	unlock, err := lock(root, false)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return loadUnlocked(root)
+}
+
+func (s *Store) write(fn func() error) error {
+	unlock, err := lock(s.Root, true)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	fresh, err := loadUnlocked(s.Root)
+	if err != nil {
+		return err
+	}
+	s.tasks, s.Config = fresh.tasks, fresh.Config
+	return fn()
+}
+
+func loadUnlocked(root string) (*Store, error) {
 	s := &Store{Root: root, tasks: map[string]Task{}}
-	if b, err := os.ReadFile(filepath.Join(root, "config")); err == nil {
+	b, err := os.ReadFile(filepath.Join(root, "config"))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, Errf(KindUnavailable, "cannot read config: %v", err)
+	}
+	if err == nil {
 		for _, line := range strings.Split(string(b), "\n") {
 			k, v, ok := strings.Cut(line, ":")
 			if !ok {
@@ -80,8 +117,18 @@ func load(root string) (*Store, error) {
 	if s.Config.User == "" {
 		s.Config.User = os.Getenv("USER")
 	}
-	files, _ := filepath.Glob(filepath.Join(root, "tasks", "*.md"))
-	for _, f := range files {
+	if err := validateMetadata(s.Config.User, nil); err != nil {
+		return nil, Errf(KindUnavailable, "invalid workspace user: %v", err)
+	}
+	files, err := os.ReadDir(filepath.Join(root, "tasks"))
+	if err != nil {
+		return nil, Errf(KindUnavailable, "cannot read tasks directory: %v", err)
+	}
+	for _, file := range files {
+		if !strings.HasSuffix(file.Name(), ".md") {
+			continue
+		}
+		f := filepath.Join(root, "tasks", file.Name())
 		b, err := os.ReadFile(f)
 		if err != nil {
 			return nil, Errf(KindUnavailable, "cannot read %s: %v", f, err)
@@ -89,6 +136,9 @@ func load(root string) (*Store, error) {
 		t, err := ParseTask(string(b))
 		if err != nil {
 			return nil, Errf(KindUnavailable, "corrupt task file %s: %v", f, err)
+		}
+		if filepath.Base(f) != t.ID+".md" {
+			return nil, Errf(KindUnavailable, "corrupt task file %s: id %s does not match filename", f, t.ID)
 		}
 		s.tasks[t.ID] = t
 	}
@@ -119,7 +169,23 @@ func (s *Store) All() []Task {
 func (s *Store) path(id string) string { return filepath.Join(s.Root, "tasks", id+".md") }
 
 func (s *Store) save(t Task) error {
-	if err := os.WriteFile(s.path(t.ID), []byte(FormatTask(t)), 0o644); err != nil {
+	// Rename a complete file so readers never observe a truncated task.
+	f, err := os.CreateTemp(filepath.Join(s.Root, "tasks"), ".task-*")
+	if err != nil {
+		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(0o644); err == nil {
+		_, err = f.WriteString(FormatTask(t))
+	}
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), s.path(t.ID))
+	}
+	if err != nil {
 		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
 	}
 	s.tasks[t.ID] = t
@@ -134,16 +200,28 @@ func (s *Store) remove(id string) error {
 	return nil
 }
 
-func (s *Store) nextID() string {
+func (s *Store) nextID() (string, error) {
 	max := 0
-	for id := range s.tasks {
+	consider := func(id string) {
 		var n int
 		fmt.Sscanf(id, "T-%d", &n)
 		if n > max {
 			max = n
 		}
 	}
-	return fmt.Sprintf("T-%04d", max+1)
+	for id := range s.tasks {
+		consider(id)
+	}
+	// Deleted tasks retain their identity in the activity log. Reusing one
+	// would make an old reference target an unrelated task and merge histories.
+	events, err := s.Events()
+	if err != nil {
+		return "", err
+	}
+	for _, e := range events {
+		consider(e.ID)
+	}
+	return fmt.Sprintf("T-%04d", max+1), nil
 }
 
 // Event is one line of .tsk/activity.log.
@@ -164,35 +242,50 @@ func (s *Store) logEvents(evs []Event) error {
 	if err != nil {
 		return Errf(KindUnavailable, "cannot write activity log: %v", err)
 	}
-	defer f.Close()
 	for _, e := range evs {
-		fmt.Fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, esc(e.From), esc(e.To))
+		if _, err := fmt.Fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, esc(e.From), esc(e.To)); err != nil {
+			f.Close()
+			return Errf(KindUnavailable, "cannot write activity log: %v", err)
+		}
+	}
+	if err := f.Close(); err != nil {
+		return Errf(KindUnavailable, "cannot close activity log: %v", err)
 	}
 	return nil
 }
 
 func esc(s string) string { return strings.NewReplacer("\t", " ", "\n", " ").Replace(s) }
 
-func (s *Store) Events() []Event {
+func (s *Store) Events() ([]Event, error) {
 	f, err := os.Open(filepath.Join(s.Root, "activity.log"))
 	if err != nil {
-		return nil
+		if os.IsNotExist(err) {
+			return []Event{}, nil
+		}
+		return nil, Errf(KindUnavailable, "cannot read activity log: %v", err)
 	}
 	defer f.Close()
 	var out []Event
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		p := strings.Split(sc.Text(), "\t")
+	reader := bufio.NewReader(f)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil && err != io.EOF {
+			return nil, Errf(KindUnavailable, "cannot read activity log: %v", err)
+		}
+		if len(line) == 0 {
+			break
+		}
+		p := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
 		if len(p) != 6 {
-			continue
+			return nil, Errf(KindUnavailable, "corrupt activity log: expected six fields per event")
 		}
 		at, err := time.Parse(time.RFC3339, p[0])
 		if err != nil {
-			continue
+			return nil, Errf(KindUnavailable, "corrupt activity log: invalid timestamp %q", p[0])
 		}
 		out = append(out, Event{At: at, ID: p[1], Actor: p[2], Field: p[3], From: p[4], To: p[5]})
 	}
-	return out
+	return out, nil
 }
 
 // faultFire reports whether the configured "commit-then-timeout" fault should

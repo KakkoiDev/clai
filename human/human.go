@@ -48,7 +48,15 @@ func Main() int {
 	return a.run(os.Args[1:])
 }
 
-func (a *app) run(argv []string) int {
+func (a *app) run(argv []string) (code int) {
+	w := &render.CheckedWriter{Writer: a.out}
+	a.out = w
+	defer func() {
+		a.out = w.Writer
+		if w.Err != nil && code == exitOK {
+			code = a.fail(core.Errf(core.KindUnavailable, "cannot write output: %v", w.Err))
+		}
+	}()
 	if len(argv) == 0 {
 		a.usage(a.out)
 		return exitOK
@@ -96,6 +104,11 @@ func (a *app) run(argv []string) int {
 	}
 	a.p = p
 	if p.Bools["help"] || cmd.Name == "help" {
+		if cmd.Name == "help" {
+			if err := spec.ValidateArgs(cmd, p); err != nil {
+				return a.fail(err)
+			}
+		}
 		if cmd.Name == "help" && len(p.Pos) > 0 {
 			c, ok := spec.Lookup(p.Pos[0], false)
 			if !ok {
@@ -112,10 +125,16 @@ func (a *app) run(argv []string) int {
 		}
 		return exitOK
 	}
+	if err := spec.ValidateArgs(cmd, p); err != nil {
+		return a.fail(err)
+	}
 	if cmd.Name == "init" {
 		u := os.Getenv("USER")
 		if _, err := core.Init(a.cwd, u); err != nil {
 			return a.fail(err)
+		}
+		if p.Bools["json"] {
+			return a.json(map[string]string{"workspace": a.cwd + "/" + core.DirName})
 		}
 		fmt.Fprintf(a.out, "Created an empty workspace in %s/%s\n", a.cwd, core.DirName)
 		return exitOK
@@ -360,6 +379,9 @@ func (a *app) update() int {
 	if len(a.p.Pos) == 0 {
 		return a.usageErr("missing task id", "Usage: tsk update ID --status doing")
 	}
+	if len(a.p.Pos) != 1 {
+		return a.usageErr("update accepts exactly one task id", "Usage: tsk update ID --status doing")
+	}
 	t, err := a.st.Update(a.p.Pos[0], core.Patch{Title: opt(a.p, "title"), Status: opt(a.p, "status"), Assignee: opt(a.p, "assignee"),
 		Due: opt(a.p, "due"), Body: opt(a.p, "body"), AddLabels: a.p.List("add-label"), RemoveLabels: a.p.List("remove-label")})
 	if err != nil {
@@ -458,11 +480,18 @@ func (a *app) delete() int {
 			return exitFail
 		}
 	}
+	deleted := []string{}
 	for _, t := range ts {
 		if _, err := a.st.Delete(t.ID, true); err != nil {
 			return a.fail(err)
 		}
-		fmt.Fprintf(a.out, "Deleted %s %q\n", t.ID, t.Title)
+		deleted = append(deleted, t.ID)
+		if !a.p.Bools["json"] {
+			fmt.Fprintf(a.out, "Deleted %s %q\n", t.ID, t.Title)
+		}
+	}
+	if a.p.Bools["json"] {
+		return a.json(map[string]any{"deleted": deleted})
 	}
 	return exitOK
 }

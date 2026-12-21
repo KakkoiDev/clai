@@ -112,7 +112,15 @@ func (a *app) fail(err error) int {
 	return a.errOut(e.Kind, msg, fix, nil, e.Candidates, e.Existing)
 }
 
-func (a *app) run(argv []string) int {
+func (a *app) run(argv []string) (code int) {
+	w := &render.CheckedWriter{Writer: a.out}
+	a.out = w
+	defer func() {
+		a.out = w.Writer
+		if w.Err != nil && code == exitOK {
+			code = a.fail(core.Errf(core.KindUnavailable, "cannot write output: %v", w.Err))
+		}
+	}()
 	a.argv = argv
 	if len(argv) == 0 || argv[0] == "--help" || argv[0] == "-h" {
 		a.usage()
@@ -156,7 +164,7 @@ func (a *app) run(argv []string) int {
 	if a.format != "json" && a.format != "table" {
 		return a.errOut(core.KindBadInput, fmt.Sprintf("invalid --format %q", a.format), []string{"use --format json or --format table"}, nil, nil, nil)
 	}
-	if expr := p.Str("jq"); expr != "" {
+	if expr := p.Str("jq"); p.Has("jq") {
 		q, err := gojq.Parse(expr)
 		if err == nil {
 			a.jq, err = gojq.Compile(q)
@@ -167,6 +175,11 @@ func (a *app) run(argv []string) int {
 		a.format = "json"
 	}
 	if p.Bools["help"] || cmd.Name == "help" {
+		if cmd.Name == "help" {
+			if err := spec.ValidateArgs(cmd, p); err != nil {
+				return a.fail(err)
+			}
+		}
 		if cmd.Name == "help" && len(p.Pos) > 0 {
 			if c, ok := spec.Lookup(p.Pos[0], true); ok {
 				a.cmdHelp(c)
@@ -180,6 +193,9 @@ func (a *app) run(argv []string) int {
 			a.cmdHelp(cmd)
 		}
 		return exitOK
+	}
+	if err := spec.ValidateArgs(cmd, p); err != nil {
+		return a.fail(err)
 	}
 	if cmd.Name == "docs" {
 		a.docs()
@@ -459,7 +475,7 @@ func (a *app) list() int {
 	}
 	pg := listPage{Total: total, Returned: len(ts), Items: items}
 	if start+len(ts) < total {
-		pg.Next = a.cmdLine() + " --all"
+		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
 	return a.emit(pg)
 }
@@ -674,7 +690,7 @@ func (a *app) triage() int {
 	if len(fixes) > 0 {
 		next = append(next, "assign each unassigned_with_mentions task with its fix command; add a note with: tsk comment ID \"text\"")
 	}
-	return a.emit(map[string]any{"user": a.st.User(), "mine_open": leans(mine), "overdue": leans(overdue),
+	return a.emit(map[string]any{"user": a.st.Resolve(user), "mine_open": leans(mine), "overdue": leans(overdue),
 		"unassigned_with_mentions": fixes, "next": next})
 }
 
@@ -770,6 +786,9 @@ func (a *app) bulk() int {
 	if patch.Empty() {
 		return a.missing("a change (--set-status, --set-assignee, --add-label or --remove-label)", "tsk bulk update --overdue --set-status blocked")
 	}
+	if err := a.st.ValidatePatch(patch); err != nil {
+		return a.fail(err)
+	}
 	ts, err := a.st.Query(f)
 	if err != nil {
 		return a.fail(err)
@@ -830,7 +849,10 @@ func (a *app) raw() int {
 	case "body":
 		patch.Body = &v
 	case "archived":
-		b := v == "true"
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return a.errOut(core.KindBadInput, "invalid archived value: use true or false", nil, nil, nil, nil)
+		}
 		patch.Archived = &b
 	case "labels":
 		patch.RemoveLabels = t.Labels
