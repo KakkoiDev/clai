@@ -530,8 +530,8 @@ func (a *app) activity() int {
 
 func (a *app) usage(w io.Writer) {
 	fmt.Fprint(w, "tsk - a task board kept as Markdown files\n")
-	if st, err := core.Open(a.cwd); err == nil {
-		fmt.Fprintf(w, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
+	if c, err := core.OpenConfig(a.cwd); err == nil {
+		fmt.Fprintf(w, "You are %s (\"me\" in filters). Today is %s.\n", c.User, c.Now().Format("Monday 2006-01-02"))
 	}
 	fmt.Fprint(w, `
 Examples:

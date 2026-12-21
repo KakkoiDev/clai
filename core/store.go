@@ -38,15 +38,32 @@ type Store struct {
 
 // Open finds the workspace in dir or one of its parents.
 func Open(dir string) (*Store, error) {
+	root, err := find(dir)
+	if err != nil {
+		return nil, err
+	}
+	return load(root)
+}
+
+// OpenConfig reads only the config of the workspace Open would find, no task file.
+func OpenConfig(dir string) (Config, error) {
+	root, err := find(dir)
+	if err != nil {
+		return Config{}, err
+	}
+	return readConfig(root)
+}
+
+func find(dir string) (string, error) {
 	d, _ := filepath.Abs(dir)
 	for {
 		p := filepath.Join(d, DirName)
 		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
-			return load(p)
+			return p, nil
 		}
 		parent := filepath.Dir(d)
 		if parent == d {
-			return nil, Errf(KindBadInput, "no %s workspace found in %s or any parent directory", DirName, dir).
+			return "", Errf(KindBadInput, "no %s workspace found in %s or any parent directory", DirName, dir).
 				withFix("tsk init")
 		}
 		d = parent
@@ -136,32 +153,9 @@ var loads int
 func loadUnlocked(root string) (*Store, error) {
 	loads++
 	s := &Store{Root: root, tasks: map[string]Task{}, seen: stampOf(root)}
-	b, err := os.ReadFile(filepath.Join(root, "config"))
-	if err != nil && !os.IsNotExist(err) {
-		return nil, Errf(KindUnavailable, "cannot read config: %v", err)
-	}
-	if err == nil {
-		for _, line := range strings.Split(string(b), "\n") {
-			k, v, ok := strings.Cut(line, ":")
-			if !ok {
-				continue
-			}
-			v = strings.TrimSpace(v)
-			switch strings.TrimSpace(k) {
-			case "user":
-				s.Config.User = v
-			case "clock":
-				s.Config.Clock = v
-			case "fault":
-				s.Config.Fault = v
-			}
-		}
-	}
-	if s.Config.User == "" {
-		s.Config.User = os.Getenv("USER")
-	}
-	if err := validateMetadata(s.Config.User, nil); err != nil {
-		return nil, Errf(KindUnavailable, "invalid workspace user: %v", err)
+	var err error
+	if s.Config, err = readConfig(root); err != nil {
+		return nil, err
 	}
 	files, err := os.ReadDir(filepath.Join(root, "tasks"))
 	if err != nil {
@@ -188,9 +182,44 @@ func loadUnlocked(root string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) Now() time.Time {
-	if s.Config.Clock != "" {
-		if t, err := time.Parse(time.RFC3339, s.Config.Clock); err == nil {
+func readConfig(root string) (Config, error) {
+	var c Config
+	b, err := os.ReadFile(filepath.Join(root, "config"))
+	if err != nil && !os.IsNotExist(err) {
+		return c, Errf(KindUnavailable, "cannot read config: %v", err)
+	}
+	if err == nil {
+		for _, line := range strings.Split(string(b), "\n") {
+			k, v, ok := strings.Cut(line, ":")
+			if !ok {
+				continue
+			}
+			v = strings.TrimSpace(v)
+			switch strings.TrimSpace(k) {
+			case "user":
+				c.User = v
+			case "clock":
+				c.Clock = v
+			case "fault":
+				c.Fault = v
+			}
+		}
+	}
+	if c.User == "" {
+		c.User = os.Getenv("USER")
+	}
+	if err := validateMetadata(c.User, nil); err != nil {
+		return c, Errf(KindUnavailable, "invalid workspace user: %v", err)
+	}
+	return c, nil
+}
+
+func (s *Store) Now() time.Time { return s.Config.Now() }
+
+// Now is the configured clock, or the current time when none is set.
+func (c Config) Now() time.Time {
+	if c.Clock != "" {
+		if t, err := time.Parse(time.RFC3339, c.Clock); err == nil {
 			return t
 		}
 	}
