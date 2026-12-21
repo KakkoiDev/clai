@@ -1049,8 +1049,8 @@ func (a *app) usage() {
 	} else {
 		fmt.Fprint(a.out, "tsk - a task board kept as Markdown files. Output is JSON when piped.\n")
 	}
-	if st, err := core.Open(a.cwd); err == nil {
-		fmt.Fprintf(a.out, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
+	if c, err := core.OpenConfig(a.cwd); err == nil {
+		fmt.Fprintf(a.out, "You are %s (\"me\" in filters). Today is %s.\n", c.User, c.Now().Format("Monday 2006-01-02"))
 	}
 	fmt.Fprint(a.out, `
 Examples:

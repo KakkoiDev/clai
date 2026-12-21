@@ -506,3 +506,15 @@ func TestUpdateManyTasks(t *testing.T) {
 		t.Fatalf("features off should update only the first id, as v2 does")
 	}
 }
+
+// Help reads only the config, not every task file: on a large board the header costs no task read.
+func TestHelpReadsNoTaskFile(t *testing.T) {
+	dir := testws.New(t, 1)
+	if err := os.WriteFile(filepath.Join(dir, ".tsk", "tasks", "T-0002.md"), []byte("not a task"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _, _ := run(t, dir)
+	if !strings.Contains(out, "You are mika") {
+		t.Fatalf("help read the task files:\n%s", out)
+	}
+}
