@@ -106,3 +106,18 @@ func TestHelpReadsNoTaskFile(t *testing.T) {
 		t.Fatalf("help read the task files:\n%s", out)
 	}
 }
+
+// `comment ID ID -m TEXT` commented the first id and silently ignored the rest. It now refuses and changes nothing;
+// without -m the words after the id are still the comment text.
+func TestCommentRefusesExtraIDs(t *testing.T) {
+	dir := testws.New(t, 2)
+	if _, e, code := run(t, dir, "comment", "T-0001", "T-0002", "-m", "hi"); code == 0 || !strings.Contains(e, "one task id") {
+		t.Fatalf("comment with two ids: code %d %s", code, e)
+	}
+	if g := testws.Get(t, dir, "T-0001"); len(g.Comments) != 0 {
+		t.Fatalf("T-0001 changed: %+v", g.Comments)
+	}
+	if _, e, code := run(t, dir, "comment", "T-0001", "looks", "good"); code != 0 || len(testws.Get(t, dir, "T-0001").Comments) != 1 {
+		t.Fatalf("comment text as words: code %d %s", code, e)
+	}
+}

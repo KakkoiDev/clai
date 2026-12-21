@@ -432,6 +432,10 @@ func (a *app) comment() int {
 		return a.usageErr("missing task id", `Usage: tsk comment ID "text"`)
 	}
 	text := a.p.Str("message")
+	if text != "" && len(a.p.Pos) > 1 {
+		return a.usageErr(fmt.Sprintf("comment takes one task id, got %d: %s. Nothing was changed", len(a.p.Pos), strings.Join(a.p.Pos, " ")),
+			`Run it once per task: tsk comment ID -m "text"`)
+	}
 	if text == "" {
 		text = strings.Join(a.p.Pos[1:], " ")
 	}
