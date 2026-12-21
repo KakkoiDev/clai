@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,6 +27,10 @@ type Store struct {
 	Root   string
 	Config Config
 	tasks  map[string]Task
+	// seen is the workspace stamp when this Store last read or wrote its tasks.
+	seen stamp
+	// saved counts task files this Store wrote or removed.
+	saved int
 	// DryRun makes writes record their events in Preview instead of touching disk.
 	DryRun  bool
 	Preview []Event
@@ -86,16 +91,51 @@ func (s *Store) write(fn func() error) error {
 		return err
 	}
 	defer unlock()
-	fresh, err := loadUnlocked(s.Root)
-	if err != nil {
+	if stampOf(s.Root) != s.seen {
+		fresh, err := loadUnlocked(s.Root)
+		if err != nil {
+			return err
+		}
+		s.tasks, s.Config, s.seen = fresh.tasks, fresh.Config, fresh.seen
+	}
+	saved := s.saved
+	err = fn()
+	if s.saved == saved {
 		return err
 	}
-	s.tasks, s.Config = fresh.tasks, fresh.Config
-	return fn()
+	n, _ := strconv.Atoi(s.seen.gen)
+	if werr := os.WriteFile(filepath.Join(s.Root, "gen"), []byte(strconv.Itoa(n+1)), 0o644); werr != nil && err == nil {
+		err = Errf(KindUnavailable, "cannot write %s: %v", filepath.Join(s.Root, "gen"), werr)
+	}
+	s.seen = stampOf(s.Root)
+	return err
 }
 
+// stamp identifies a workspace state, so a writer re-reads the tasks only when they changed
+// since its last read: gen is .tsk/gen, a counter every tsk write bumps under the exclusive
+// lock; dir is the tasks directory's modification time, which also moves when a task file is
+// created, renamed into place or deleted by hand.
+type stamp struct {
+	gen string
+	dir int64
+}
+
+func stampOf(root string) stamp {
+	var st stamp
+	b, _ := os.ReadFile(filepath.Join(root, "gen"))
+	st.gen = string(b)
+	if fi, err := os.Stat(filepath.Join(root, "tasks")); err == nil {
+		st.dir = fi.ModTime().UnixNano()
+	}
+	return st
+}
+
+// loads counts full workspace reads.
+var loads int
+
 func loadUnlocked(root string) (*Store, error) {
-	s := &Store{Root: root, tasks: map[string]Task{}}
+	loads++
+	s := &Store{Root: root, tasks: map[string]Task{}, seen: stampOf(root)}
 	b, err := os.ReadFile(filepath.Join(root, "config"))
 	if err != nil && !os.IsNotExist(err) {
 		return nil, Errf(KindUnavailable, "cannot read config: %v", err)
@@ -187,6 +227,7 @@ func (s *Store) save(t Task) error {
 	}
 	if err == nil {
 		err = os.Rename(f.Name(), s.path(t.ID))
+		s.saved++
 	}
 	if err != nil {
 		return Errf(KindUnavailable, "cannot write %s: %v", t.ID, err)
@@ -196,6 +237,7 @@ func (s *Store) save(t Task) error {
 }
 
 func (s *Store) remove(id string) error {
+	s.saved++
 	if err := os.Remove(s.path(id)); err != nil {
 		return Errf(KindUnavailable, "cannot delete %s: %v", id, err)
 	}
