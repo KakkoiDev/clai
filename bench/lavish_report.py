@@ -2,6 +2,7 @@
 """Write a live HTML report of bench results (for lavish-axi review).
 
 Usage: bench/lavish_report.py OUT.html [label ...]   (default label: main-v1)
+Rows are grouped by their CLI version (v1, v2, ...), so a before/after shows side by side.
 """
 
 import html
@@ -65,14 +66,15 @@ def main():
     out = Path(sys.argv[1])
     labels = sys.argv[2:] or ["main-v1"]
     rows = load(labels)
-    expected = 16 * 2 * 3 * 5
+    expected = 16 * 2 * 3 * 5 * len(labels)
     e = html.escape
+    vers = sorted({r["version"] for r in rows}) or ["v1"]
     by = defaultdict(list)
     for r in rows:
-        by[(r["task"], r["model"], r["arm"])].append(r)
+        by[(r["task"], r["model"], r["arm"], r["version"])].append(r)
     cell = defaultdict(list)
     for r in rows:
-        cell[(r["model"], r["arm"])].append(r)
+        cell[(r["model"], r["arm"], r["version"])].append(r)
 
     # Matrix: success per model x arm, split main vs held-out.
     def rate(rs):
@@ -81,10 +83,11 @@ def main():
     stats = []
     for m in MODELS:
         for a in ARMS:
-            rs = cell[(m, a)]
+          for v in vers:
+            rs = cell[(m, a, v)]
             mk, mn = rate([r for r in rs if not r["task"].startswith("H")])
             hk, hn = rate([r for r in rs if r["task"].startswith("H")])
-            stats.append(f"""<tr><td class="font-semibold">{m.capitalize()}</td><td>{ARM_NAME[a]}</td>
+            stats.append(f"""<tr><td class="font-semibold">{m.capitalize()}</td><td>{ARM_NAME[a]}</td><td class="font-mono">{v}</td>
 <td>{badge(mk, mn)} <span class="opacity-70">{(100*mk/mn if mn else 0):.0f}%</span></td>
 <td>{badge(hk, hn)} <span class="opacity-70">{(100*hk/hn if hn else 0):.0f}%</span></td>
 <td class="font-mono">{med(r['context_tokens'] for r in rs):,.0f}</td>
@@ -99,12 +102,15 @@ def main():
         cells, fails = [], []
         for m in MODELS:
             for a in ARMS:
-                rs = by[(t, m, a)]
-                k, n = rate(rs)
-                cells.append(f"<td class='text-center'>{badge(k, n)}</td>")
-                for r in rs:
-                    if not r["ok"]:
-                        fails.append(f"<li><span class='font-mono'>{e(m)} / {e(ARM_NAME[a])} r{r['rep']}</span>: {e(r['reason'][:220])}</li>")
+                parts = []
+                for v in vers:
+                    rs = by[(t, m, a, v)]
+                    k, n = rate(rs)
+                    parts.append(f"<div class='whitespace-nowrap'><span class='text-xs opacity-60'>{v}</span> {badge(k, n)}</div>" if len(vers) > 1 else badge(k, n))
+                    for r in rs:
+                        if not r["ok"]:
+                            fails.append(f"<li><span class='font-mono'>{v} {e(m)} / {e(ARM_NAME[a])} r{r['rep']}</span>: {e(r['reason'][:220])}</li>")
+                cells.append(f"<td class='text-center space-y-1'>{''.join(parts)}</td>")
         detail = f"<details><summary class='cursor-pointer text-error'>{len(fails)} failure(s)</summary><ul class='list-disc ml-5 text-xs'>{''.join(fails)}</ul></details>" if fails else ""
         held = ' <span class="badge badge-outline badge-sm">held out</span>' if t.startswith("H") else ""
         trs.append(f"""<tr><td class="font-mono font-bold align-top">{t}{held}</td>
@@ -114,13 +120,24 @@ def main():
 
     # Arm deltas per task (main finding candidates).
     diffs = []
-    for t in TASKS:
-        for m in MODELS:
-            hk, hn = rate(by[(t, m, "human")])
-            ak, an = rate(by[(t, m, "agent")])
-            if hn and an and abs(hk / hn - ak / an) >= 0.4:
-                better = "AI CLI" if ak / an > hk / hn else "Human CLI"
-                diffs.append(f"<li><span class='font-mono'>{t}</span> {m}: human {hk}/{hn}, AI {ak}/{an} - <b>{better}</b> ahead</li>")
+    for v in vers:
+        for t in TASKS:
+            for m in MODELS:
+                hk, hn = rate(by[(t, m, "human", v)])
+                ak, an = rate(by[(t, m, "agent", v)])
+                if hn and an and abs(hk / hn - ak / an) >= 0.4:
+                    better = "AI CLI" if ak / an > hk / hn else "Human CLI"
+                    diffs.append(f"<li><span class='font-mono'>{v} {t}</span> {m}: human {hk}/{hn}, AI {ak}/{an} - <b>{better}</b> ahead</li>")
+    moves = []
+    if len(vers) > 1:
+        v0, v1 = vers[0], vers[-1]
+        for t in TASKS:
+            for m in MODELS:
+                for a in ARMS:
+                    k0, n0 = rate(by[(t, m, a, v0)])
+                    k1, n1 = rate(by[(t, m, a, v1)])
+                    if n0 and n1 and abs(k1 / n1 - k0 / n0) >= 0.4:
+                        moves.append(f"<li><span class='font-mono'>{t}</span> {m} {e(ARM_NAME[a])}: {v0} {k0}/{n0} &rarr; {v1} {k1}/{n1}</li>")
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     pct = 100 * len(rows) / expected
@@ -148,7 +165,7 @@ def main():
 <h2 class="text-2xl font-semibold">Model x CLI</h2>
 <p class="text-sm opacity-70">Success = checker passed and no direct writes to <code>.tsk/</code>. Context tokens = input + cache read + cache write, per run (median). Unintended = runs that changed a task file outside the expected set.</p>
 <div class="overflow-x-auto"><table class="table table-zebra">
-<thead><tr><th>Model</th><th>CLI</th><th>Main tasks 01-12</th><th>Held out H1-H4</th><th>Median context tok</th><th>Median Bash calls</th><th>Failed calls / run</th><th>Unintended runs</th><th>Median wall</th></tr></thead>
+<thead><tr><th>Model</th><th>CLI</th><th>Version</th><th>Main tasks 01-12</th><th>Held out H1-H4</th><th>Median context tok</th><th>Median Bash calls</th><th>Failed calls / run</th><th>Unintended runs</th><th>Median wall</th></tr></thead>
 <tbody>{''.join(stats)}</tbody></table></div>
 </section>
 
@@ -156,6 +173,12 @@ def main():
 <h2 class="text-2xl font-semibold">Where the two CLIs differ (gap of 40 points or more)</h2>
 {'<ul class="list-disc ml-6 space-y-1">' + ''.join(diffs) + '</ul>' if diffs else '<p class="opacity-70">No task with a 40-point gap yet.</p>'}
 </section>
+
+{f"""<section class="space-y-3">
+<h2 class="text-2xl font-semibold">{vers[0]} to {vers[-1]}: tasks that moved 40 points or more</h2>
+<p class="text-sm opacity-70">v2 fixes came from reading v1 failure logs, held-out tasks included, so H1-H4 are no longer strictly held out in v2.</p>
+{'<ul class="list-disc ml-6 space-y-1">' + ''.join(moves) + '</ul>' if moves else '<p class="opacity-70">No task moved 40 points yet.</p>'}
+</section>""" if len(vers) > 1 else ""}
 
 <section class="space-y-3">
 <h2 class="text-2xl font-semibold">Per task (passes / runs)</h2>
@@ -165,7 +188,7 @@ def main():
 <tbody>{''.join(trs)}</tbody></table></div>
 </section>
 
-<footer class="text-xs opacity-60 pt-4 border-t border-base-300">Generated by <code>bench/lavish_report.py</code> from <code>results/{e(labels[0])}.jsonl</code> in KakkoiDev/clai (PR #1). Design: Lavish CDN fallback (Tailwind 4 + DaisyUI 5), the clai repo has no design system.</footer>
+<footer class="text-xs opacity-60 pt-4 border-t border-base-300">Generated by <code>bench/lavish_report.py</code> from <code>{e(', '.join(f'results/{l}.jsonl' for l in labels))}</code> in KakkoiDev/clai (PR #1). Design: Lavish CDN fallback (Tailwind 4 + DaisyUI 5), the clai repo has no design system.</footer>
 </main></body></html>
 """
     out.parent.mkdir(parents=True, exist_ok=True)
