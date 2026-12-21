@@ -830,7 +830,10 @@ func (a *app) raw() int {
 	case "body":
 		patch.Body = &v
 	case "archived":
-		b := v == "true"
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return a.errOut(core.KindBadInput, "invalid archived value: use true or false", nil, nil, nil, nil)
+		}
 		patch.Archived = &b
 	case "labels":
 		patch.RemoveLabels = t.Labels

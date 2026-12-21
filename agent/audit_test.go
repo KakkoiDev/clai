@@ -33,3 +33,14 @@ func TestListNextReturnsOnlyRemainingTasks(t *testing.T) {
 		}
 	}
 }
+
+func TestRawArchivedRejectsInvalidBoolean(t *testing.T) {
+	dir := testws.New(t, 1)
+	if _, errw, code := run(t, dir, "archive", "T-0001"); code != 0 {
+		t.Fatalf("archive: %d %s", code, errw)
+	}
+	_, errw, code := run(t, dir, "raw", "set", "T-0001", "archived", "flase")
+	if code != 1 || !testws.Get(t, dir, "T-0001").Archived {
+		t.Fatalf("invalid boolean unarchived task: %d %s", code, errw)
+	}
+}
