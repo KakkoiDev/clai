@@ -87,7 +87,11 @@ func (s *Store) write(fn func() error) error {
 
 func loadUnlocked(root string) (*Store, error) {
 	s := &Store{Root: root, tasks: map[string]Task{}}
-	if b, err := os.ReadFile(filepath.Join(root, "config")); err == nil {
+	b, err := os.ReadFile(filepath.Join(root, "config"))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, Errf(KindUnavailable, "cannot read config: %v", err)
+	}
+	if err == nil {
 		for _, line := range strings.Split(string(b), "\n") {
 			k, v, ok := strings.Cut(line, ":")
 			if !ok {
@@ -110,8 +114,15 @@ func loadUnlocked(root string) (*Store, error) {
 	if err := validateMetadata(s.Config.User, nil); err != nil {
 		return nil, Errf(KindUnavailable, "invalid workspace user: %v", err)
 	}
-	files, _ := filepath.Glob(filepath.Join(root, "tasks", "*.md"))
-	for _, f := range files {
+	files, err := os.ReadDir(filepath.Join(root, "tasks"))
+	if err != nil {
+		return nil, Errf(KindUnavailable, "cannot read tasks directory: %v", err)
+	}
+	for _, file := range files {
+		if !strings.HasSuffix(file.Name(), ".md") {
+			continue
+		}
+		f := filepath.Join(root, "tasks", file.Name())
 		b, err := os.ReadFile(f)
 		if err != nil {
 			return nil, Errf(KindUnavailable, "cannot read %s: %v", f, err)

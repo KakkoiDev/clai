@@ -208,3 +208,27 @@ func TestMetadataCannotInjectTaskFields(t *testing.T) {
 		t.Fatalf("metadata changed other fields: %+v", got)
 	}
 }
+
+func TestOpenReportsWorkspaceReadErrors(t *testing.T) {
+	for _, entry := range []string{"config", "tasks"} {
+		t.Run(entry, func(t *testing.T) {
+			s := ws(t, "")
+			path := filepath.Join(s.Root, entry)
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if entry == "config" {
+				if err := os.Mkdir(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if err := os.WriteFile(path, []byte("not a directory"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := Open(filepath.Dir(s.Root)); err == nil || AsError(err).Kind != KindUnavailable {
+				t.Fatalf("read error ignored: %v", err)
+			}
+		})
+	}
+}
