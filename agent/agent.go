@@ -690,7 +690,7 @@ func (a *app) triage() int {
 	if len(fixes) > 0 {
 		next = append(next, "assign each unassigned_with_mentions task with its fix command; add a note with: tsk comment ID \"text\"")
 	}
-	return a.emit(map[string]any{"user": a.st.User(), "mine_open": leans(mine), "overdue": leans(overdue),
+	return a.emit(map[string]any{"user": a.st.Resolve(user), "mine_open": leans(mine), "overdue": leans(overdue),
 		"unassigned_with_mentions": fixes, "next": next})
 }
 

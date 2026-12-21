@@ -96,3 +96,24 @@ func TestBulkValidatesChangesBeforeEmptySelectionAndDryRun(t *testing.T) {
 		t.Fatal("invalid bulk patch changed task")
 	}
 }
+
+func TestTriageNamesSelectedAssignee(t *testing.T) {
+	dir := testws.New(t, 1)
+	for _, user := range []string{"sora", "@sora", "me"} {
+		out, errw, code := run(t, dir, "triage", "--assignee", user)
+		var data struct {
+			User string `json:"user"`
+			Mine []lean `json:"mine_open"`
+		}
+		if err := json.Unmarshal([]byte(out), &data); err != nil || code != 0 {
+			t.Fatalf("triage: %d %s %v", code, errw, err)
+		}
+		want := "sora"
+		if user == "me" {
+			want = "mika"
+		}
+		if data.User != want {
+			t.Errorf("triage selected %s but labels tasks as %s", user, data.User)
+		}
+	}
+}
