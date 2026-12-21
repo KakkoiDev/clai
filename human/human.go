@@ -117,6 +117,9 @@ func (a *app) run(argv []string) int {
 		if _, err := core.Init(a.cwd, u); err != nil {
 			return a.fail(err)
 		}
+		if p.Bools["json"] {
+			return a.json(map[string]string{"workspace": a.cwd + "/" + core.DirName})
+		}
 		fmt.Fprintf(a.out, "Created an empty workspace in %s/%s\n", a.cwd, core.DirName)
 		return exitOK
 	}
@@ -458,11 +461,18 @@ func (a *app) delete() int {
 			return exitFail
 		}
 	}
+	deleted := []string{}
 	for _, t := range ts {
 		if _, err := a.st.Delete(t.ID, true); err != nil {
 			return a.fail(err)
 		}
-		fmt.Fprintf(a.out, "Deleted %s %q\n", t.ID, t.Title)
+		deleted = append(deleted, t.ID)
+		if !a.p.Bools["json"] {
+			fmt.Fprintf(a.out, "Deleted %s %q\n", t.ID, t.Title)
+		}
+	}
+	if a.p.Bools["json"] {
+		return a.json(map[string]any{"deleted": deleted})
 	}
 	return exitOK
 }
