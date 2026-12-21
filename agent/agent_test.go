@@ -450,3 +450,33 @@ func TestSpaceJoinedIDsRefused(t *testing.T) {
 		t.Fatalf("v2 split broken: %d %s", code, e)
 	}
 }
+
+// v3 manyc: one comment on many tasks in one call (a 178-task handover timed out at one call per comment). v2 comments
+// only the first id and silently ignores the rest.
+func TestCommentOnManyTasks(t *testing.T) {
+	dir := testws.New(t, 3)
+	feat(t, "manyc")
+	if _, e, code := run(t, dir, "comment", "T-0001", "T-0002", "-m", "Handover from kenta"); code != 0 {
+		t.Fatalf("code %d: %s", code, e)
+	}
+	for _, id := range []string{"T-0001", "T-0002"} {
+		cs := testws.Get(t, dir, id).Comments
+		if len(cs) == 0 || cs[len(cs)-1].Text != "Handover from kenta" {
+			t.Fatalf("%s comments %v", id, cs)
+		}
+	}
+	if len(testws.Get(t, dir, "T-0003").Comments) != 0 {
+		t.Fatalf("T-0003 commented")
+	}
+	if out, _, _ := run(t, dir, "comment", "--help"); !strings.Contains(out, "tsk comment ID... -m TEXT") {
+		t.Fatalf("help does not show many ids:\n%s", out)
+	}
+	feat(t, "")
+	run(t, dir, "comment", "T-0003", "T-0001", "-m", "v2")
+	if cs := testws.Get(t, dir, "T-0001").Comments; cs[len(cs)-1].Text == "v2" {
+		t.Fatalf("features off should comment only the first id, as v2 does")
+	}
+	if out, _, _ := run(t, dir, "comment", "--help"); strings.Contains(out, "ID...") {
+		t.Fatalf("v2 help changed:\n%s", out)
+	}
+}

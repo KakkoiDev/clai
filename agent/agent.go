@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -752,6 +752,9 @@ func (a *app) comment() int {
 		return a.missing("task id", `tsk comment T-0012 "text"`)
 	}
 	text := a.p.Str("message")
+	if on("manyc") && text != "" {
+		return a.multi("", func(id, _ string) (core.Task, error) { return a.st.Comment(id, text) })
+	}
 	if text == "" {
 		text = strings.Join(a.p.Pos[1:], " ")
 	}
@@ -1074,6 +1077,9 @@ Exit codes: 0 ok, 1 bad input, 3 not found, 4 conflict, 5 timeout, 6 unavailable
 
 func (a *app) cmdHelp(c *spec.Command) {
 	fmt.Fprintf(a.out, "%s\n\nUsage: tsk %s %s\n", c.Summary, c.Name, c.Args)
+	if on("manyc") && c.Name == "comment" {
+		fmt.Fprint(a.out, "       tsk comment ID... -m TEXT   (the same comment on every task, one call)\n")
+	}
 	if len(c.Examples) > 0 {
 		fmt.Fprintln(a.out, "\nExamples:")
 		for _, e := range c.Examples {
