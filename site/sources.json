@@ -1,0 +1,32 @@
+[
+ {
+  "id": "rerun",
+  "file": "results/rerun-all-fixes.jsonl",
+  "title": "Larger boards, after the speed fixes (Haiku, 1 run per task)",
+  "about": "72 tasks (the 63 below plus new jobs 12-14 at L2-L4), Haiku, one run per task, clai 53d7285: a write re-reads the board only after another writer changed it, help reads only the config, a command on a task id reads only that task file, and the human CLI refuses extra ids on comment -m. No run hit the 7-minute limit. One run per task: the pass gap (69 vs 65) is not significant (sign test p = 0.29)."
+ },
+ {
+  "id": "fix1",
+  "file": "results/rerun-fix1-timeouts.jsonl",
+  "title": "Smoke timeouts after the first fix only (Haiku, 1 run per task)",
+  "about": "The six task types that timed out plus jobs 12-14, after the first fix only (no re-read between writes). Per-id shell loops still read the whole board once per call, so 7 runs still hit the limit. The machine was heavily loaded during this run."
+ },
+ {
+  "id": "levels-smoke",
+  "file": "results/levels-smoke.jsonl",
+  "title": "Larger boards, final CLIs before the speed fix (Haiku, 1 run per task)",
+  "about": "63 tasks from 140 to about 3,140 tasks on the board, Haiku, one run per task. CLI versions at clai 74dfaa7, before the write-speed fix: 11 runs hit the 7-minute timeout because every write re-read the whole board."
+ },
+ {
+  "id": "main-v2",
+  "file": "results/main-v2.jsonl",
+  "title": "Small board, v2 CLIs (Haiku, Sonnet, Opus, 5 runs each)",
+  "about": "16 easy tasks on the 140-task board, 3 models, 5 runs per task and CLI (480 runs). Second version of both CLIs, after fixes from the v1 transcripts."
+ },
+ {
+  "id": "main-v1",
+  "file": "results/main-v1.jsonl",
+  "title": "Small board, v1 CLIs (Haiku, Sonnet, Opus, 5 runs each)",
+  "about": "16 easy tasks on the 140-task board, 3 models, 5 runs per task and CLI (480 runs). First version of both CLIs."
+ }
+]

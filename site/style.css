@@ -1,0 +1,34 @@
+:root { --human: #2f6db5; --ai: #b5562f; --ok: #1d7a3a; --bad: #b3261e; --line: #ddd; --muted: #666; }
+* { box-sizing: border-box; }
+body { font: 15px/1.5 system-ui, -apple-system, sans-serif; margin: 0 auto; max-width: 1200px; padding: 1rem 1.5rem 3rem; color: #222; }
+h1 { margin: .5rem 0 0; }
+.lede { max-width: 60rem; }
+code { background: #f3f3f3; padding: 0 .25em; border-radius: 3px; }
+#how ol { padding-left: 1.3rem; max-width: 60rem; }
+#filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1rem 0; padding: .75rem; background: #f7f7f7; border-radius: 6px; }
+#filters select { margin-left: .3rem; font: inherit; }
+#bench-about { flex-basis: 100%; margin: 0; color: var(--muted); }
+#summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: .75rem 1rem; }
+.card h3 { margin: 0 0 .3rem; }
+.card.human h3 { color: var(--human); }
+.card.ai h3 { color: var(--ai); }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1rem; margin: 0; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border-bottom: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+th.human { color: var(--human); }
+th.ai { color: var(--ai); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.task { cursor: pointer; }
+tr.task:hover { background: #fafafa; }
+td.req { max-width: 30rem; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.level { display: block; color: var(--muted); font-size: 12px; }
+tr.detail td { background: #fbfbfb; padding: .75rem 1rem 1rem; }
+tr.detail table { font-size: 13px; margin-top: .5rem; }
+.note { color: var(--muted); font-size: 13px; }
+footer { margin-top: 2rem; color: var(--muted); }
+@media (max-width: 700px) { td.req { max-width: 12rem; } }

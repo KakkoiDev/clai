@@ -299,8 +299,12 @@ func (a *app) search() int {
 		return a.usageErr("missing search words", `Usage: tsk search WORDS...  (example: tsk search csv export)`)
 	}
 	q := strings.Join(a.p.Pos, " ")
+	found, err := a.st.Search(q)
+	if err != nil {
+		return a.fail(err)
+	}
 	var hits []core.SearchHit
-	for _, h := range a.st.Search(q) {
+	for _, h := range found {
 		if h.Task.Archived && !a.p.Bools["include-archived"] {
 			continue
 		}
@@ -432,6 +436,10 @@ func (a *app) comment() int {
 		return a.usageErr("missing task id", `Usage: tsk comment ID "text"`)
 	}
 	text := a.p.Str("message")
+	if text != "" && len(a.p.Pos) > 1 {
+		return a.usageErr(fmt.Sprintf("comment takes one task id, got %d: %s. Nothing was changed", len(a.p.Pos), strings.Join(a.p.Pos, " ")),
+			`Run it once per task: tsk comment ID -m "text"`)
+	}
 	if text == "" {
 		text = strings.Join(a.p.Pos[1:], " ")
 	}
@@ -530,8 +538,8 @@ func (a *app) activity() int {
 
 func (a *app) usage(w io.Writer) {
 	fmt.Fprint(w, "tsk - a task board kept as Markdown files\n")
-	if st, err := core.Open(a.cwd); err == nil {
-		fmt.Fprintf(w, "You are %s (\"me\" in filters). Today is %s.\n", st.User(), st.Now().Format("Monday 2006-01-02"))
+	if c, err := core.OpenConfig(a.cwd); err == nil {
+		fmt.Fprintf(w, "You are %s (\"me\" in filters). Today is %s.\n", c.User, c.Now().Format("Monday 2006-01-02"))
 	}
 	fmt.Fprint(w, `
 Examples:

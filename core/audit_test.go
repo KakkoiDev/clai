@@ -56,7 +56,7 @@ func TestIndependentWritersPreserveTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.ID == b.ID || len(reopen(t, s).All()) != 2 {
+	if a.ID == b.ID || len(tasks(t, reopen(t, s))) != 2 {
 		t.Fatalf("independent creates overwrote a task: %s, %s", a.ID, b.ID)
 	}
 }
@@ -155,14 +155,17 @@ func TestSearchFindsUnicodeWords(t *testing.T) {
 	s := ws(t, "")
 	a, _, _ := s.Create(CreateSpec{Title: "日本語の修正 café résumé"}, false)
 	for _, q := range []string{"日本語", "CAFÉ", "résumé"} {
-		hits := s.Search(q)
+		hits, err := s.Search(q)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if len(hits) != 1 || hits[0].Task.ID != a.ID {
 			t.Errorf("search %q: %+v", q, hits)
 		}
 	}
 }
 
-func TestOpenRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
+func TestReadRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
 	for name, content := range map[string]string{
 		"mismatched filename": "id: T-0002\ntitle: Test\nstatus: todo",
 		"traversal id":        "id: ../config\ntitle: Test\nstatus: todo",
@@ -175,9 +178,7 @@ func TestOpenRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(s.Root, "tasks", "T-0001.md"), []byte("---\n"+content+"\n---\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Open(filepath.Dir(s.Root)); err == nil || AsError(err).Kind != KindUnavailable {
-				t.Fatalf("corrupt task was accepted: %v", err)
-			}
+			unavailableOnRead(t, filepath.Dir(s.Root), "corrupt task was accepted")
 		})
 	}
 }
@@ -191,7 +192,7 @@ func TestMetadataCannotInjectTaskFields(t *testing.T) {
 		if _, _, err := s.Create(c, false); err == nil || AsError(err).Kind != KindBadInput {
 			t.Errorf("unsafe metadata accepted: %+v %v", c, err)
 		}
-		if len(reopen(t, s).All()) != 0 {
+		if len(tasks(t, reopen(t, s))) != 0 {
 			t.Error("invalid create changed workspace")
 		}
 	}
@@ -209,7 +210,7 @@ func TestMetadataCannotInjectTaskFields(t *testing.T) {
 	}
 }
 
-func TestOpenReportsWorkspaceReadErrors(t *testing.T) {
+func TestReadReportsWorkspaceReadErrors(t *testing.T) {
 	for _, entry := range []string{"config", "tasks"} {
 		t.Run(entry, func(t *testing.T) {
 			s := ws(t, "")
@@ -226,9 +227,7 @@ func TestOpenReportsWorkspaceReadErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := Open(filepath.Dir(s.Root)); err == nil || AsError(err).Kind != KindUnavailable {
-				t.Fatalf("read error ignored: %v", err)
-			}
+			unavailableOnRead(t, filepath.Dir(s.Root), "read error ignored")
 		})
 	}
 }
@@ -242,7 +241,7 @@ func TestCreateRefusesExhaustedIDRange(t *testing.T) {
 	if _, created, err := s.Create(CreateSpec{Title: "Overflow"}, false); err == nil || created {
 		t.Fatalf("created an unresolvable task: created=%v err=%v", created, err)
 	}
-	if got := reopen(t, s).All(); len(got) != 1 {
+	if got := tasks(t, reopen(t, s)); len(got) != 1 {
 		t.Fatalf("exhausted create wrote tasks: %+v", got)
 	}
 }
@@ -268,8 +267,30 @@ func TestActivityReadFailuresAreNotEmptyResults(t *testing.T) {
 		if _, created, err := s.Create(CreateSpec{Title: "Must not lose history"}, false); err == nil || created {
 			t.Errorf("created with unreadable ID history: created=%v err=%v", created, err)
 		}
-		if len(s.All()) != 0 {
+		if len(tasks(t, s)) != 0 {
 			t.Error("failed create wrote a task")
 		}
+	}
+}
+
+// unavailableOnRead requires Open, or else listing every task and reading T-0001 by id, to fail as unavailable.
+func unavailableOnRead(t *testing.T, dir, what string) {
+	t.Helper()
+	s, err := Open(dir)
+	if err != nil {
+		if AsError(err).Kind != KindUnavailable {
+			t.Fatalf("%s: %v", what, err)
+		}
+		return
+	}
+	if _, err := s.All(); err == nil || AsError(err).Kind != KindUnavailable {
+		t.Fatalf("%s by a full read: %v", what, err)
+	}
+	s, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get("T-0001"); err == nil || AsError(err).Kind != KindUnavailable {
+		t.Fatalf("%s by a read of T-0001: %v", what, err)
 	}
 }
