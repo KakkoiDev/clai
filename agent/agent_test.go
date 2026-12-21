@@ -382,3 +382,48 @@ func TestConfirmBeforeMultiTaskWrite(t *testing.T) {
 		t.Fatalf("bulk --yes refused: %s", e)
 	}
 }
+
+// v3 me: line 1 of list names the current user and today, so "my" needs no help call.
+func TestListHeaderNamesUser(t *testing.T) {
+	dir := testws.New(t, 3)
+	feat(t, "me")
+	out, _, _ := run(t, dir, "list")
+	first := strings.SplitN(out, "\n", 2)[0]
+	if !strings.Contains(first, `"you":"mika"`) || !strings.Contains(first, `"today":"2026-12-17 Thursday"`) {
+		t.Fatalf("first line %q", first)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		t.Fatal(err)
+	}
+	feat(t, "")
+	if out, _, _ := run(t, dir, "list"); strings.Contains(out, `"you"`) {
+		t.Fatalf("me on with features off: %s", out)
+	}
+}
+
+// v3 hint: bare help, per-command help and every error name the next step: tsk guide.
+func TestNextHintToGuide(t *testing.T) {
+	dir := testws.New(t, 1)
+	feat(t, "guide,hint")
+	help, _, _ := run(t, dir)
+	if !strings.Contains(lastLine(help), "tsk guide") {
+		t.Fatalf("help last line %q", lastLine(help))
+	}
+	if h, _, _ := run(t, dir, "list", "--help"); !strings.Contains(lastLine(h), "tsk guide") {
+		t.Fatalf("list --help last line %q", lastLine(h))
+	}
+	for _, argv := range [][]string{{"nosuch"}, {"list", "--nosuch"}, {"show", "T-9999"}, {"update", "T-0001"}} {
+		_, e, code := run(t, dir, argv...)
+		if code == 0 || !strings.Contains(e, `"next":"tsk guide`) {
+			t.Fatalf("%v: code %d stderr %s", argv, code, e)
+		}
+	}
+	feat(t, "guide")
+	if _, e, _ := run(t, dir, "nosuch"); strings.Contains(e, `"next"`) {
+		t.Fatalf("hint on with Features=guide: %s", e)
+	}
+	if h, _, _ := run(t, dir, "list", "--help"); strings.Contains(h, "tsk guide") {
+		t.Fatalf("list --help mentions guide with Features=guide")
+	}
+}

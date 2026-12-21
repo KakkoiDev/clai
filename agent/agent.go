@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -106,11 +106,19 @@ type errBody struct {
 	DidYou  []string `json:"did_you_mean,omitempty"`
 	Matches []lean   `json:"candidates,omitempty"`
 	Exist   *lean    `json:"existing,omitempty"`
+	Next    string   `json:"next,omitempty"`
 }
+
+const guideHint = "tsk guide (common jobs, one command each)"
+
+func hintOn() bool { return on("hint") && on("guide") }
 
 // errOut writes {"error": {...}} to stderr and returns the typed exit code.
 func (a *app) errOut(kind core.Kind, msg string, fix []string, didYou []string, cands []core.Task, existing *core.Task) int {
 	b := errBody{Kind: string(kind), Message: msg, Fix: fix, DidYou: didYou}
+	if hintOn() {
+		b.Next = guideHint
+	}
 	for _, c := range cands {
 		b.Matches = append(b.Matches, toLean(c))
 	}
@@ -394,10 +402,12 @@ func lines(v any) ([]byte, bool) {
 	var items any = v
 	if pg, ok := v.(listPage); ok {
 		h, _ := json.Marshal(struct {
+			You      string `json:"you,omitempty"`
+			Today    string `json:"today,omitempty"`
 			Total    int    `json:"total"`
 			Returned int    `json:"returned"`
 			Next     string `json:"next,omitempty"`
-		}{pg.Total, pg.Returned, pg.Next})
+		}{pg.You, pg.Today, pg.Total, pg.Returned, pg.Next})
 		hdr, items = h[:len(h)-1], pg.Items
 		if pg.End != nil {
 			e, _ := json.Marshal(pg.End)
@@ -440,6 +450,8 @@ func lines(v any) ([]byte, bool) {
 
 // listPage is the list response: the total is in the data, on the first line.
 type listPage struct {
+	You      string   `json:"you,omitempty"`
+	Today    string   `json:"today,omitempty"`
 	Total    int      `json:"total"`
 	Returned int      `json:"returned"`
 	Next     string   `json:"next,omitempty"`
@@ -566,6 +578,9 @@ func (a *app) list() int {
 	}
 	if on("end") {
 		pg.End = endOf(total, ids(ts), pg.Next)
+	}
+	if on("me") {
+		pg.You, pg.Today = a.st.User(), a.st.Now().Format("2006-01-02 Monday")
 	}
 	return a.emit(pg)
 }
@@ -1032,6 +1047,9 @@ Commands:
 Run 'tsk help COMMAND' for flags, or 'tsk docs agents' for the full reference.
 Exit codes: 0 ok, 1 bad input, 3 not found, 4 conflict, 5 timeout, 6 unavailable.
 `)
+	if hintOn() {
+		fmt.Fprintf(a.out, "Next: %s\n", guideHint)
+	}
 }
 
 func (a *app) cmdHelp(c *spec.Command) {
@@ -1043,6 +1061,9 @@ func (a *app) cmdHelp(c *spec.Command) {
 		}
 	}
 	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(flagsFor(c)))
+	if hintOn() {
+		fmt.Fprintf(a.out, "\nNext: %s\n", guideHint)
+	}
 }
 
 // docs prints a reference generated from the command table of this binary.
