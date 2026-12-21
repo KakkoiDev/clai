@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,10 +20,13 @@ func FormatTask(t Task) string {
 	fmt.Fprintf(&b, "created: %s\n", t.Created.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "updated: %s\n", t.Updated.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "archived: %t\n", t.Archived)
+	// A byte count distinguishes literal Markdown headings from stored comments
+	// and preserves meaningful whitespace in descriptions. Legacy files have
+	// no count and continue to use the original heading-based parser.
+	fmt.Fprintf(&b, "body-bytes: %d\n", len(t.Body))
 	b.WriteString("---\n")
-	body := strings.TrimRight(t.Body, "\n")
-	if body != "" {
-		b.WriteString(body)
+	if t.Body != "" {
+		b.WriteString(t.Body)
 		b.WriteString("\n")
 	}
 	if len(t.Comments) > 0 {
@@ -39,6 +43,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // ParseTask is the inverse of FormatTask.
 func ParseTask(s string) (Task, error) {
 	var t Task
+	bodyBytes := -1
 	if !strings.HasPrefix(s, "---\n") {
 		return t, fmt.Errorf("missing frontmatter")
 	}
@@ -78,6 +83,12 @@ func ParseTask(s string) (Task, error) {
 			t.Updated, _ = time.Parse(time.RFC3339, v)
 		case "archived":
 			t.Archived = v == "true"
+		case "body-bytes":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return t, fmt.Errorf("invalid body byte count %q", v)
+			}
+			bodyBytes = n
 		}
 	}
 	if t.ID == "" {
@@ -92,6 +103,23 @@ func ParseTask(s string) (Task, error) {
 		desc, comments, has = "", strings.TrimPrefix(body, "## Comments\n"), true
 	}
 	t.Body = strings.TrimSpace(desc)
+	if bodyBytes >= 0 {
+		if bodyBytes > len(body) {
+			return t, fmt.Errorf("body byte count exceeds file length")
+		}
+		t.Body = body[:bodyBytes]
+		suffix := body[bodyBytes:]
+		if bodyBytes > 0 {
+			if !strings.HasPrefix(suffix, "\n") {
+				return t, fmt.Errorf("missing body terminator")
+			}
+			suffix = suffix[1:]
+		}
+		comments, has = strings.CutPrefix(suffix, "\n## Comments\n")
+		if !has && suffix != "" {
+			return t, fmt.Errorf("unexpected content after body")
+		}
+	}
 	if has {
 		for _, line := range strings.Split(comments, "\n") {
 			line = strings.TrimPrefix(line, "- ")

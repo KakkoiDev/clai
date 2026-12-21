@@ -2,8 +2,37 @@ package core
 
 import (
 	"path/filepath"
+	"reflect"
 	"testing"
 )
+
+func TestBodySurvivesReloadAndMutation(t *testing.T) {
+	for _, body := range []string{"  indented 日本語\n\n", "before\n## Comments\nordinary Markdown\nafter", "## Comments\n- not a stored comment"} {
+		t.Run(body, func(t *testing.T) {
+			s := ws(t, "")
+			a, _, err := s.Create(CreateSpec{Title: "Body", Body: body}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := reopen(t, s).Comment(a.ID, "Real comment"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := reopen(t, s).Get(a.ID)
+			if err != nil || got.Body != body || len(got.Comments) != 1 || got.Comments[0].Text != "Real comment" {
+				t.Fatalf("body/comment data lost: body=%q task=%+v err=%v", body, got, err)
+			}
+		})
+	}
+}
+
+func TestLegacyTaskStillParses(t *testing.T) {
+	in := Task{ID: "T-0001", Title: "Legacy", Status: "todo", Body: "body", Labels: []string{}, Comments: []Comment{}}
+	text := "---\nid: T-0001\ntitle: Legacy\nstatus: todo\n---\nbody\n"
+	got, err := ParseTask(text)
+	if err != nil || !reflect.DeepEqual(in, got) {
+		t.Fatalf("legacy task: %+v %v", got, err)
+	}
+}
 
 func reopen(t *testing.T, s *Store) *Store {
 	t.Helper()
