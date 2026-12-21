@@ -810,11 +810,20 @@ func (a *app) activity() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	evs = a.st.ByActor(evs, a.p.Str("actor"))
 	limit, err := spec.Limit(a.p)
 	if err != nil {
 		return a.fail(err)
 	}
 	total := len(evs)
+	if total > 50 && a.p.Str("actor") == "" && a.p.Str("id") == "" && a.p.Str("assignee") == "" {
+		people := map[string]bool{}
+		for _, e := range evs {
+			people[e.Actor] = true
+		}
+		a.notice(map[string]any{"changes": total, "people": len(people),
+			"narrow": "add --actor USER (who made the change), --id ID (one task) or --assignee USER (whose tasks)"})
+	}
 	more := ""
 	if limit > 0 && total > limit {
 		evs = evs[total-limit:]

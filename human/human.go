@@ -513,6 +513,7 @@ func (a *app) activity() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	evs = a.st.ByActor(evs, a.p.Str("actor"))
 	limit, err := spec.Limit(a.p)
 	if err != nil {
 		return a.fail(err)

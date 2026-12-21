@@ -45,6 +45,7 @@ var (
 	fRmLabel  = args.Flag{Name: "remove-label", Multi: true, Aliases: []string{"remove-tag", "rm-label", "delete-label", "untag"}, Value: "LABEL", Help: "remove a label (repeatable)"}
 	fMessage  = args.Flag{Name: "message", Short: "m", Aliases: []string{"text", "body", "comment"}, Value: "TEXT", Help: "comment text"}
 	fID       = args.Flag{Name: "id", Value: "ID", Help: "only this task"}
+	fActor    = args.Flag{Name: "actor", Aliases: []string{"by", "changed-by", "author"}, Value: "USER", Help: "only changes made by USER (me for yours)"}
 )
 
 func filterFlags() []args.Flag {
@@ -78,8 +79,8 @@ var Commands = []Command{
 	{Name: "delete", Aliases: []string{"rm", "remove", "del", "destroy"}, Args: "ID...", Summary: "Delete tasks permanently",
 		Examples: []string{"tsk delete T-0012"}},
 	{Name: "activity", Aliases: []string{"log", "history", "changes", "events"}, Summary: "Show the change log",
-		Flags:    []args.Flag{fModAfter, fAssignee, fID, fAll, fLimit},
-		Examples: []string{"tsk activity --modified-after monday", "tsk activity --id T-0012"}},
+		Flags:    []args.Flag{fModAfter, fActor, fAssignee, fID, fAll, fLimit},
+		Examples: []string{"tsk activity --modified-after monday", "tsk activity --id T-0012", "tsk activity --actor yui --modified-after today"}},
 	{Name: "export", Aliases: []string{"dump"}, Summary: "Print every task as JSON",
 		Flags: []args.Flag{fInclArch}, Examples: []string{"tsk export > backup.json"}},
 	{Name: "whoami", Aliases: []string{"me"}, Summary: "Print the current user and date"},
