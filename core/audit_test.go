@@ -118,3 +118,18 @@ func TestUnassignedActivityIncludesOnlyUnassigned(t *testing.T) {
 		t.Fatalf("unassigned activity: %+v %v", evs, err)
 	}
 }
+
+func TestDeletedIDsAreNotReused(t *testing.T) {
+	s := ws(t, "")
+	a, _, _ := s.Create(CreateSpec{Title: "Original"}, false)
+	if _, err := s.Delete(a.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	b, _, err := s.Create(CreateSpec{Title: "Replacement"}, false)
+	if err != nil || b.ID == a.ID {
+		t.Fatalf("reused deleted id %s: %+v %v", a.ID, b, err)
+	}
+	if _, err := s.Get(a.ID); err == nil {
+		t.Fatal("old id resolves to unrelated task")
+	}
+}

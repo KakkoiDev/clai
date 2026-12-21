@@ -175,12 +175,20 @@ func (s *Store) remove(id string) error {
 
 func (s *Store) nextID() string {
 	max := 0
-	for id := range s.tasks {
+	consider := func(id string) {
 		var n int
 		fmt.Sscanf(id, "T-%d", &n)
 		if n > max {
 			max = n
 		}
+	}
+	for id := range s.tasks {
+		consider(id)
+	}
+	// Deleted tasks retain their identity in the activity log. Reusing one
+	// would make an old reference target an unrelated task and merge histories.
+	for _, e := range s.Events() {
+		consider(e.ID)
 	}
 	return fmt.Sprintf("T-%04d", max+1)
 }
