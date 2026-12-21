@@ -52,3 +52,17 @@ func TestHelpNamesJSONFields(t *testing.T) {
 		}
 	}
 }
+
+func TestJQFieldPathsAndProjections(t *testing.T) {
+	data := map[string]any{"created": "task date", "comments": []any{map[string]any{"at": "comment date", "author": "mika"}}}
+	for expr, want := range map[string]string{
+		`.created`: "", `.comments[].at`: "", `.comments[] | .created // .at`: "created",
+		`.comments[] | {"a": .author} | .a`: "", `.comments[] | {author} | .author`: "",
+		`".madeup"`: "", `.comments[] | map(.anything)`: "",
+	} {
+		got, _ := unknownFields(expr, data)
+		if strings.Join(got, ",") != want {
+			t.Errorf("%s: %v want %s", expr, got, want)
+		}
+	}
+}

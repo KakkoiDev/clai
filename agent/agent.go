@@ -456,12 +456,21 @@ func unknownFields(expr string, data any) (unknown, known []string) {
 			for _, v := range in {
 				obj := map[string]any{}
 				for _, kv := range t.Object.KeyVals {
-					if kv.Key == "" {
-						continue
+					key := kv.Key
+					if key == "" && kv.KeyString != nil && kv.KeyString.Queries == nil {
+						key = kv.KeyString.Str
 					}
-					vals := visit(kv.Val, []any{v})
+					if key == "" {
+						return nil
+					}
+					var vals []any
+					if kv.Val == nil {
+						vals = field([]any{v}, key)
+					} else {
+						vals = visit(kv.Val, []any{v})
+					}
 					if len(vals) > 0 {
-						obj[kv.Key] = vals[0]
+						obj[key] = vals[0]
 					}
 				}
 				out = append(out, obj)
