@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+func tasks(t *testing.T, s *Store) []Task {
+	t.Helper()
+	all, err := s.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all
+}
+
 func seeded(t *testing.T, n int) *Store {
 	t.Helper()
 	s := ws(t, "")
@@ -79,5 +88,29 @@ func TestWriteAfterAFailedWriteByAnotherWriterSeesItsSavedChange(t *testing.T) {
 	}
 	if len(got.Comments) != 2 {
 		t.Fatalf("lost the comment saved before the timeout: %+v", got.Comments)
+	}
+}
+
+// A command that names its task by id reads that task file only: an agent that loops one
+// `tsk update ID` per task on a 3,000-task board pays one file read per call, not 3,000.
+func TestOpenThenWriteByIDReadsNoOtherTaskFile(t *testing.T) {
+	s := seeded(t, 3)
+	before := loads
+	s2, err := Open(filepath.Dir(s.Root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := "sora"
+	if _, err := s2.Update("T-0002", Patch{Assignee: &user}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s2.Comment("T-0003", "handover"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s2.Get("T-0001"); err != nil || got.Title != "Task 1" {
+		t.Fatalf("get by id: %+v %v", got, err)
+	}
+	if got := loads - before; got != 0 {
+		t.Fatalf("open and three by-id commands read every task file %d times, want 0", got)
 	}
 }

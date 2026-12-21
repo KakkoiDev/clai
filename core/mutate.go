@@ -36,7 +36,11 @@ func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 	if c.Title == "" {
 		return Task{}, false, Errf(KindBadInput, "a title is required")
 	}
-	for _, t := range s.All() {
+	all, err := s.All()
+	if err != nil {
+		return Task{}, false, err
+	}
+	for _, t := range all {
 		if !t.Archived && strings.EqualFold(t.Title, c.Title) {
 			if ifNotExists {
 				return t, false, nil

@@ -75,8 +75,12 @@ func (s *Store) Query(f Filter) ([]Task, error) {
 			}
 		}
 	}
+	all, err := s.All()
+	if err != nil {
+		return nil, err
+	}
 	out := []Task{}
-	for _, t := range s.All() {
+	for _, t := range all {
 		switch f.Archived {
 		case "", "exclude":
 			if t.Archived {
@@ -146,10 +150,14 @@ type SearchHit struct {
 
 // Search ranks open and archived tasks by how many query words they contain.
 // A task matches when it contains at least one word of three letters or more.
-func (s *Store) Search(q string) []SearchHit {
+func (s *Store) Search(q string) ([]SearchHit, error) {
+	all, err := s.All()
+	if err != nil {
+		return nil, err
+	}
 	words := searchWords(q)
 	var hits []SearchHit
-	for _, t := range s.All() {
+	for _, t := range all {
 		hay := strings.ToLower(t.Title + "\n" + t.Body)
 		for _, c := range t.Comments {
 			hay += "\n" + strings.ToLower(c.Author+" "+c.Text)
@@ -171,7 +179,7 @@ func (s *Store) Search(q string) []SearchHit {
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
-	return hits
+	return hits, nil
 }
 
 var stop = map[string]bool{"the": true, "and": true, "for": true, "with": true, "task": true, "about": true, "that": true, "this": true}
@@ -194,18 +202,30 @@ func searchWords(q string) []string {
 // closest titles as candidates.
 func (s *Store) Get(ref string) (Task, error) {
 	if id, ok := NormalizeID(ref); ok {
-		if t, ok := s.tasks[id]; ok {
+		t, ok, err := s.task(id)
+		if err != nil {
+			return Task{}, err
+		}
+		if ok {
 			return t, nil
 		}
 		return Task{}, Errf(KindNotFound, "no task with id %s", id).withFix("tsk list")
 	}
-	for _, t := range s.All() {
+	all, err := s.All()
+	if err != nil {
+		return Task{}, err
+	}
+	for _, t := range all {
 		if strings.EqualFold(t.Title, strings.TrimSpace(ref)) {
 			return t, nil
 		}
 	}
 	e := Errf(KindNotFound, "no task with id or title %q", ref)
-	for i, h := range s.Search(ref) {
+	hits, err := s.Search(ref)
+	if err != nil {
+		return Task{}, err
+	}
+	for i, h := range hits {
 		if i == 3 {
 			break
 		}
@@ -271,6 +291,11 @@ func (s *Store) Activity(since *time.Time, assignee, id string) ([]Event, error)
 			return nil, Errf(KindBadInput, "invalid task id %q", id)
 		}
 		id = n
+	}
+	if assignee != "" {
+		if err := s.all(); err != nil {
+			return nil, err
+		}
 	}
 	out := []Event{}
 	events, err := s.Events()

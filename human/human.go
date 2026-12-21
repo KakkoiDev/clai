@@ -299,8 +299,12 @@ func (a *app) search() int {
 		return a.usageErr("missing search words", `Usage: tsk search WORDS...  (example: tsk search csv export)`)
 	}
 	q := strings.Join(a.p.Pos, " ")
+	found, err := a.st.Search(q)
+	if err != nil {
+		return a.fail(err)
+	}
 	var hits []core.SearchHit
-	for _, h := range a.st.Search(q) {
+	for _, h := range found {
 		if h.Task.Archived && !a.p.Bools["include-archived"] {
 			continue
 		}

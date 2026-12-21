@@ -603,8 +603,12 @@ func (a *app) search() int {
 	if len(a.p.Pos) == 0 {
 		return a.missing("search words", "tsk search csv export")
 	}
+	found, err := a.st.Search(strings.Join(a.p.Pos, " "))
+	if err != nil {
+		return a.fail(err)
+	}
 	out := []searchHit{}
-	for _, h := range a.st.Search(strings.Join(a.p.Pos, " ")) {
+	for _, h := range found {
 		if h.Task.Archived && !a.p.Bools["include-archived"] {
 			continue
 		}

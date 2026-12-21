@@ -62,7 +62,11 @@ func TestConcurrentCLIProcessesPreserveCreatesAndComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(st.All()); got != count {
+	all, err := st.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(all); got != count {
 		t.Fatalf("lost creates: got %d want %d", got, count)
 	}
 	task, err := st.Get("T-0001")

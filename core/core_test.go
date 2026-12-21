@@ -56,7 +56,7 @@ func TestFaultCommitsThenTimesOutOnce(t *testing.T) {
 	if AsError(err).Kind != KindTimeout {
 		t.Fatalf("want timeout, got %v", err)
 	}
-	if len(s.All()) != 1 {
+	if len(tasks(t, s)) != 1 {
 		t.Fatalf("write must land before the timeout")
 	}
 	if _, _, err := s.Create(CreateSpec{Title: "Other"}, false); err != nil {
@@ -70,7 +70,7 @@ func TestDeleteNeedsConfirmation(t *testing.T) {
 	if _, err := s.Delete(a.ID, false); AsError(err).Kind != KindConfirmation {
 		t.Fatalf("want confirmation_required, got %v", err)
 	}
-	if _, err := s.Delete(a.ID, true); err != nil || len(s.All()) != 0 {
+	if _, err := s.Delete(a.ID, true); err != nil || len(tasks(t, s)) != 0 {
 		t.Fatalf("delete: %v", err)
 	}
 }

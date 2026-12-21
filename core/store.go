@@ -2,8 +2,10 @@ package core
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -26,7 +28,11 @@ type Config struct {
 type Store struct {
 	Root   string
 	Config Config
-	tasks  map[string]Task
+	// tasks caches task files read so far; full means it holds every task file.
+	tasks map[string]Task
+	full  bool
+	// locked is true while write holds the exclusive lock, so reads inside it take no other lock.
+	locked bool
 	// seen is the workspace stamp when this Store last read or wrote its tasks.
 	seen stamp
 	// saved counts task files this Store wrote or removed.
@@ -99,7 +105,11 @@ func load(root string) (*Store, error) {
 		return nil, err
 	}
 	defer unlock()
-	return loadUnlocked(root)
+	cfg, err := readConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{Root: root, Config: cfg, tasks: map[string]Task{}, seen: stampOf(root)}, nil
 }
 
 func (s *Store) write(fn func() error) error {
@@ -108,13 +118,15 @@ func (s *Store) write(fn func() error) error {
 		return err
 	}
 	defer unlock()
-	if stampOf(s.Root) != s.seen {
-		fresh, err := loadUnlocked(s.Root)
+	if st := stampOf(s.Root); st != s.seen {
+		cfg, err := readConfig(s.Root)
 		if err != nil {
 			return err
 		}
-		s.tasks, s.Config, s.seen = fresh.tasks, fresh.Config, fresh.seen
+		s.Config, s.tasks, s.full, s.seen = cfg, map[string]Task{}, false, st
 	}
+	s.locked = true
+	defer func() { s.locked = false }()
 	saved := s.saved
 	err = fn()
 	if s.saved == saved {
@@ -150,36 +162,78 @@ func stampOf(root string) stamp {
 // loads counts full workspace reads.
 var loads int
 
-func loadUnlocked(root string) (*Store, error) {
+// all reads every task file, once: later calls reuse the cache until a write finds another writer's change.
+func (s *Store) all() error {
+	if s.full {
+		return nil
+	}
+	if !s.locked {
+		unlock, err := lock(s.Root, false)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	loads++
-	s := &Store{Root: root, tasks: map[string]Task{}, seen: stampOf(root)}
-	var err error
-	if s.Config, err = readConfig(root); err != nil {
-		return nil, err
-	}
-	files, err := os.ReadDir(filepath.Join(root, "tasks"))
+	files, err := os.ReadDir(filepath.Join(s.Root, "tasks"))
 	if err != nil {
-		return nil, Errf(KindUnavailable, "cannot read tasks directory: %v", err)
+		return Errf(KindUnavailable, "cannot read tasks directory: %v", err)
 	}
+	tasks := map[string]Task{}
 	for _, file := range files {
 		if !strings.HasSuffix(file.Name(), ".md") {
 			continue
 		}
-		f := filepath.Join(root, "tasks", file.Name())
-		b, err := os.ReadFile(f)
+		t, err := readTask(filepath.Join(s.Root, "tasks", file.Name()))
 		if err != nil {
-			return nil, Errf(KindUnavailable, "cannot read %s: %v", f, err)
+			return err
 		}
-		t, err := ParseTask(string(b))
-		if err != nil {
-			return nil, Errf(KindUnavailable, "corrupt task file %s: %v", f, err)
-		}
-		if filepath.Base(f) != t.ID+".md" {
-			return nil, Errf(KindUnavailable, "corrupt task file %s: id %s does not match filename", f, t.ID)
-		}
-		s.tasks[t.ID] = t
+		tasks[t.ID] = t
 	}
-	return s, nil
+	s.tasks, s.full = tasks, true
+	return nil
+}
+
+// task returns the task with this normalized id, reading only its file when not every task is cached.
+func (s *Store) task(id string) (Task, bool, error) {
+	if t, ok := s.tasks[id]; ok || s.full {
+		return t, ok, nil
+	}
+	if !s.locked {
+		unlock, err := lock(s.Root, false)
+		if err != nil {
+			return Task{}, false, err
+		}
+		defer unlock()
+	}
+	t, err := readTask(s.path(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Task{}, false, nil
+	}
+	if err != nil {
+		return Task{}, false, err
+	}
+	s.tasks[id] = t
+	return t, true, nil
+}
+
+// readTask parses one task file; a missing file returns an error matching fs.ErrNotExist.
+func readTask(f string) (Task, error) {
+	b, err := os.ReadFile(f)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Task{}, err
+	}
+	if err != nil {
+		return Task{}, Errf(KindUnavailable, "cannot read %s: %v", f, err)
+	}
+	t, err := ParseTask(string(b))
+	if err != nil {
+		return Task{}, Errf(KindUnavailable, "corrupt task file %s: %v", f, err)
+	}
+	if filepath.Base(f) != t.ID+".md" {
+		return Task{}, Errf(KindUnavailable, "corrupt task file %s: id %s does not match filename", f, t.ID)
+	}
+	return t, nil
 }
 
 func readConfig(root string) (Config, error) {
@@ -229,13 +283,16 @@ func (c Config) Now() time.Time {
 func (s *Store) User() string { return s.Config.User }
 
 // All returns every task sorted by id.
-func (s *Store) All() []Task {
+func (s *Store) All() ([]Task, error) {
+	if err := s.all(); err != nil {
+		return nil, err
+	}
 	out := make([]Task, 0, len(s.tasks))
 	for _, t := range s.tasks {
 		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return out, nil
 }
 
 func (s *Store) path(id string) string { return filepath.Join(s.Root, "tasks", id+".md") }
@@ -282,6 +339,9 @@ func (s *Store) nextID() (string, error) {
 		if n > max {
 			max = n
 		}
+	}
+	if err := s.all(); err != nil {
+		return "", err
 	}
 	for id := range s.tasks {
 		consider(id)
