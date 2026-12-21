@@ -249,6 +249,15 @@ func (a *app) list() int {
 		return a.fail(err)
 	}
 	total := len(ts)
+	if a.p.Str("assignee") == "" && !a.p.Bools["quiet"] && !a.p.Bools["json"] {
+		n := 0
+		for _, t := range ts {
+			if t.Assignee == a.st.User() {
+				n++
+			}
+		}
+		fmt.Fprintf(a.errw, "%d tasks match; %d of them are yours (--assignee me).\n", total, n)
+	}
 	if limit > 0 && total > limit {
 		ts = ts[:limit]
 	}
@@ -395,6 +404,7 @@ func (a *app) update() int {
 		return a.json(t)
 	}
 	fmt.Fprintf(a.out, "Updated %s %q\n", t.ID, t.Title)
+	fmt.Fprintf(a.errw, "Inspect with: tsk show %s\n", t.ID)
 	return exitOK
 }
 
@@ -513,6 +523,7 @@ func (a *app) activity() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	evs = a.st.ByActor(evs, a.p.Str("actor"))
 	limit, err := spec.Limit(a.p)
 	if err != nil {
 		return a.fail(err)
@@ -571,4 +582,7 @@ func (a *app) cmdHelp(c *spec.Command) {
 	}
 	fl := append(append([]args.Flag{}, c.Flags...), globalFlags...)
 	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(fl))
+	if f := spec.JSONFields(c.Name); f != "" {
+		fmt.Fprintf(a.out, "\nJSON fields (--json): %s\n", f)
+	}
 }

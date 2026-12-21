@@ -4,6 +4,7 @@
 package spec
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,7 @@ var (
 	fRmLabel  = args.Flag{Name: "remove-label", Multi: true, Aliases: []string{"remove-tag", "rm-label", "delete-label", "untag"}, Value: "LABEL", Help: "remove a label (repeatable)"}
 	fMessage  = args.Flag{Name: "message", Short: "m", Aliases: []string{"text", "body", "comment"}, Value: "TEXT", Help: "comment text"}
 	fID       = args.Flag{Name: "id", Value: "ID", Help: "only this task"}
+	fActor    = args.Flag{Name: "actor", Aliases: []string{"by", "changed-by", "author"}, Value: "USER", Help: "only changes made by USER (me for yours)"}
 )
 
 func filterFlags() []args.Flag {
@@ -64,7 +66,7 @@ var Commands = []Command{
 		Examples: []string{`tsk create "Fix login redirect" --assignee sora --label auth --due friday`}},
 	{Name: "update", Aliases: []string{"edit", "set", "modify", "change"}, Args: "ID", Summary: "Change fields of a task",
 		Flags:    []args.Flag{fTitle, fCStatus, fAssignee, fDue, fBody, fAddLabel, fRmLabel},
-		Examples: []string{"tsk update T-0012 --due 2026-12-31 --add-label urgent"}},
+		Examples: []string{"tsk update T-0012 --due 2026-12-31 --add-label urgent", "tsk list --overdue -q | xargs -I{} tsk update {} --due friday"}},
 	{Name: "move", Aliases: []string{"transition", "mark"}, Args: "STATUS ID...", Summary: "Set the status of one or more tasks",
 		Examples: []string{"tsk move done T-0012", "tsk list --overdue -q | xargs tsk move blocked"}},
 	{Name: "assign", Aliases: []string{"reassign"}, Args: "USER ID...", Summary: "Assign tasks to a user (none to unassign)",
@@ -78,8 +80,8 @@ var Commands = []Command{
 	{Name: "delete", Aliases: []string{"rm", "remove", "del", "destroy"}, Args: "ID...", Summary: "Delete tasks permanently",
 		Examples: []string{"tsk delete T-0012"}},
 	{Name: "activity", Aliases: []string{"log", "history", "changes", "events"}, Summary: "Show the change log",
-		Flags:    []args.Flag{fModAfter, fAssignee, fID, fAll, fLimit},
-		Examples: []string{"tsk activity --modified-after monday", "tsk activity --id T-0012"}},
+		Flags:    []args.Flag{fModAfter, fActor, fAssignee, fID, fAll, fLimit},
+		Examples: []string{"tsk activity --modified-after monday", "tsk activity --id T-0012", "tsk activity --actor yui --modified-after today"}},
 	{Name: "export", Aliases: []string{"dump"}, Summary: "Print every task as JSON",
 		Flags: []args.Flag{fInclArch}, Examples: []string{"tsk export > backup.json"}},
 	{Name: "whoami", Aliases: []string{"me"}, Summary: "Print the current user and date"},
@@ -279,4 +281,26 @@ func Rewrite(argv []string) ([]string, bool) {
 		return append([]string{"move", st}, rest...), true
 	}
 	return nil, false
+}
+
+// JSONFields describes the JSON objects a command prints, from the core struct tags; "" when it prints none.
+func JSONFields(cmd string) string {
+	switch cmd {
+	case "list", "show", "search", "export", "create", "update":
+		return tags(core.Task{}) + "; comments[]: " + tags(core.Comment{})
+	case "activity":
+		return tags(core.Event{})
+	}
+	return ""
+}
+
+func tags(v any) string {
+	t := reflect.TypeOf(v)
+	var out []string
+	for i := 0; i < t.NumField(); i++ {
+		if n := strings.Split(t.Field(i).Tag.Get("json"), ",")[0]; n != "" && n != "-" {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, ", ")
 }

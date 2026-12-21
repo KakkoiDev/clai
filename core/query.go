@@ -326,3 +326,18 @@ func (s *Store) Activity(since *time.Time, assignee, id string) ([]Event, error)
 
 // Resolve maps "me" to the current user and strips a leading @.
 func (s *Store) Resolve(u string) string { return s.resolveUser(u) }
+
+// ByActor keeps the events made by actor ("me" for the current user); an empty actor keeps all.
+func (s *Store) ByActor(evs []Event, actor string) []Event {
+	if actor == "" {
+		return evs
+	}
+	actor = s.resolveUser(actor)
+	out := []Event{}
+	for _, e := range evs {
+		if strings.EqualFold(e.Actor, actor) {
+			out = append(out, e)
+		}
+	}
+	return out
+}

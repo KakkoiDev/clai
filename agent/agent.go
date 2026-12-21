@@ -370,6 +370,10 @@ func (a *app) emit(v any) int {
 		b, _ := json.Marshal(v)
 		var data any
 		json.Unmarshal(b, &data)
+		if unknown, known := unknownFields(a.p.Str("jq"), data); len(unknown) > 0 {
+			a.notice(map[string]any{"unknown_fields": unknown, "fields": known,
+				"message": "these fields are absent from the objects at a checked path; --jq reads missing fields as null"})
+		}
 		iter := a.jq.RunWithContext(context.Background(), data)
 		enc := json.NewEncoder(a.out)
 		for {
@@ -394,6 +398,117 @@ func (a *app) emit(v any) int {
 	return exitOK
 }
 
+// unknownFields conservatively checks direct field paths, pipes and object projections.
+// Unsupported jq constructs are skipped: this is advisory, never a schema error.
+func unknownFields(expr string, data any) (unknown, known []string) {
+	q, err := gojq.Parse(expr)
+	if err != nil {
+		return
+	}
+	missing, keys := map[string]bool{}, map[string]bool{}
+	var visit func(*gojq.Query, []any) []any
+	field := func(in []any, name string) []any {
+		out := []any{}
+		found, objects := false, false
+		for _, v := range in {
+			if m, ok := v.(map[string]any); ok {
+				objects = true
+				for k := range m {
+					keys[k] = true
+				}
+				if x, ok := m[name]; ok {
+					found = true
+					out = append(out, x)
+				}
+			}
+		}
+		if objects && !found {
+			missing[name] = true
+		}
+		return out
+	}
+	visit = func(q *gojq.Query, in []any) []any {
+		if q == nil {
+			return nil
+		}
+		if q.Op == gojq.OpPipe {
+			return visit(q.Right, visit(q.Left, in))
+		}
+		if q.Op == gojq.OpComma || q.Op == gojq.OpAlt {
+			return append(visit(q.Left, in), visit(q.Right, in)...)
+		}
+		t := q.Term
+		if t == nil {
+			return nil
+		}
+		out := in
+		switch t.Type {
+		case gojq.TermTypeIdentity:
+		case gojq.TermTypeIndex:
+			if t.Index.Name == "" {
+				return nil
+			}
+			out = field(out, t.Index.Name)
+		case gojq.TermTypeQuery:
+			out = visit(t.Query, in)
+		case gojq.TermTypeObject:
+			out = nil
+			for _, v := range in {
+				obj := map[string]any{}
+				for _, kv := range t.Object.KeyVals {
+					key := kv.Key
+					if key == "" && kv.KeyString != nil && kv.KeyString.Queries == nil {
+						key = kv.KeyString.Str
+					}
+					if key == "" {
+						return nil
+					}
+					var vals []any
+					if kv.Val == nil {
+						vals = field([]any{v}, key)
+					} else {
+						vals = visit(kv.Val, []any{v})
+					}
+					if len(vals) > 0 {
+						obj[key] = vals[0]
+					}
+				}
+				out = append(out, obj)
+			}
+		default:
+			return nil
+		}
+		for _, suffix := range t.SuffixList {
+			switch {
+			case suffix.Index != nil && suffix.Index.Name != "":
+				out = field(out, suffix.Index.Name)
+			case suffix.Iter:
+				next := []any{}
+				for _, v := range out {
+					if xs, ok := v.([]any); ok {
+						next = append(next, xs...)
+					}
+				}
+				out = next
+			case suffix.Optional:
+			default:
+				return nil
+			}
+		}
+		return out
+	}
+	visit(q, []any{data})
+	for k := range missing {
+		unknown = append(unknown, k)
+	}
+	for k := range keys {
+		known = append(known, k)
+	}
+	sort.Strings(unknown)
+	sort.Strings(known)
+	return
+}
+
 // lines renders a list one element per line, and a listPage as its header
 // fields on the first line followed by its items one per line, so that
 // `head` and `grep` keep whole records and the total.
@@ -403,11 +518,12 @@ func lines(v any) ([]byte, bool) {
 	if pg, ok := v.(listPage); ok {
 		h, _ := json.Marshal(struct {
 			You      string `json:"you,omitempty"`
+			Yours    *int   `json:"yours,omitempty"`
 			Today    string `json:"today,omitempty"`
 			Total    int    `json:"total"`
 			Returned int    `json:"returned"`
 			Next     string `json:"next,omitempty"`
-		}{pg.You, pg.Today, pg.Total, pg.Returned, pg.Next})
+		}{pg.You, pg.Yours, pg.Today, pg.Total, pg.Returned, pg.Next})
 		hdr, items = h[:len(h)-1], pg.Items
 		if pg.End != nil {
 			e, _ := json.Marshal(pg.End)
@@ -451,6 +567,7 @@ func lines(v any) ([]byte, bool) {
 // listPage is the list response: the total is in the data, on the first line.
 type listPage struct {
 	You      string   `json:"you,omitempty"`
+	Yours    *int     `json:"yours,omitempty"`
 	Today    string   `json:"today,omitempty"`
 	Total    int      `json:"total"`
 	Returned int      `json:"returned"`
@@ -547,6 +664,16 @@ func (a *app) list() int {
 		}
 	}
 	total := len(ts)
+	var yours *int
+	if a.p.Str("assignee") == "" {
+		n := 0
+		for _, t := range ts {
+			if t.Assignee == a.st.User() {
+				n++
+			}
+		}
+		yours = &n
+	}
 	if start > total {
 		start = total
 	}
@@ -572,7 +699,7 @@ func (a *app) list() int {
 		a.page(len(ts), total, start)
 		return exitOK
 	}
-	pg := listPage{Total: total, Returned: len(ts), Items: items}
+	pg := listPage{Total: total, Returned: len(ts), Items: items, Yours: yours}
 	if start+len(ts) < total {
 		pg.Next = a.cmdLine() + " --all --cursor " + strconv.Itoa(start+len(ts))
 	}
@@ -673,6 +800,7 @@ func (a *app) update() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	a.notice(map[string]any{"inspect": "tsk show " + t.ID, "message": "inspect the saved task against your request"})
 	return a.emit(t)
 }
 
@@ -810,11 +938,20 @@ func (a *app) activity() int {
 	if err != nil {
 		return a.fail(err)
 	}
+	evs = a.st.ByActor(evs, a.p.Str("actor"))
 	limit, err := spec.Limit(a.p)
 	if err != nil {
 		return a.fail(err)
 	}
 	total := len(evs)
+	if total > 50 && a.p.Str("actor") == "" && a.p.Str("id") == "" && a.p.Str("assignee") == "" {
+		people := map[string]bool{}
+		for _, e := range evs {
+			people[e.Actor] = true
+		}
+		a.notice(map[string]any{"changes": total, "people": len(people),
+			"narrow": "add --actor USER (who made the change), --id ID (one task) or --assignee USER (whose tasks)"})
+	}
 	more := ""
 	if limit > 0 && total > limit {
 		evs = evs[total-limit:]
@@ -836,6 +973,8 @@ func (a *app) activity() int {
 type mentionFix struct {
 	lean
 	Mentioned []string `json:"mentioned"`
+	Body      []string `json:"mentioned_in_body"`
+	Comments  []string `json:"mentioned_in_comments"`
 	Fix       []string `json:"fix"`
 }
 
@@ -853,9 +992,14 @@ func (a *app) triage() int {
 		if len(m) == 0 || !t.Open() {
 			continue
 		}
-		mf := mentionFix{lean: toLean(t), Mentioned: m}
+		body := (core.Task{Body: t.Body}).Mentions()
+		comments := (core.Task{Comments: t.Comments}).Mentions()
+		mf := mentionFix{lean: toLean(t), Mentioned: m, Body: body, Comments: comments}
 		if len(m) == 1 {
 			mf.Fix = []string{fmt.Sprintf("tsk assign %s %s", m[0], t.ID)}
+			if len(body) > 0 && len(comments) == 0 {
+				mf.Fix = []string{fmt.Sprintf("tsk show %s  (mentioned only in description: confirm ownership before assigning)", t.ID)}
+			}
 		} else {
 			mf.Fix = []string{fmt.Sprintf("tsk show %s  (several people mentioned: pick one)", t.ID)}
 		}
@@ -1098,6 +1242,9 @@ func (a *app) cmdHelp(c *spec.Command) {
 		}
 	}
 	fmt.Fprintf(a.out, "\nFlags:\n%s", args.Usage(flagsFor(c)))
+	if f := spec.JSONFields(c.Name); f != "" {
+		fmt.Fprintf(a.out, "\nJSON fields: %s\n", f)
+	}
 	if hintOn() {
 		fmt.Fprintf(a.out, "\nNext: %s\n", guideHint)
 	}
