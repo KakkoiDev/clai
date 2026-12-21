@@ -2,7 +2,8 @@
 
 The same task-board CLI built twice, once for humans (clig.dev) and once for AI agents, benchmarked with Haiku, Sonnet and Opus.
 
-- `RECIPE.md`: what made the agent CLI work for Haiku, with numbers.
+- `RECIPE.md`: v1 vs v2 before/after, what made the CLIs work for Haiku, with numbers.
+- `RECOMMENDATIONS.md`: design list for CLIs used by AI agents, each item tagged with its evidence.
 - `RECOMMENDATIONS.md`: the updated list for designing CLIs for AIs.
 - `results/SUMMARY.md`: every bench run, aggregated. Raw rows in `results/*.jsonl`.
 
@@ -28,7 +29,7 @@ CLAI_RUNS_DIR=/tmp/clai-runs bench/run.py --label pilot --arms human,agent --mod
 bench/report.py              # rewrites results/SUMMARY.md
 ```
 
-Agent-CLI iterations build to `bin/agent-vN/tsk` (`make agent VERSION=v2`) and run with `--arms agent=v2`.
+CLI iterations build to `bin/human-vN/tsk` and `bin/agent-vN/tsk` (`make human agent VERSION=v2`) and run with `--arms human=v2,agent=v2`. v1 is commit a0090ab; v2 is d8c96ca. `bench/rescore.py` re-applies changed checkers to stored runs.
 
 ## How a run works
 
