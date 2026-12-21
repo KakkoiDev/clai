@@ -238,9 +238,14 @@ func (s *Store) logEvents(evs []Event) error {
 	if err != nil {
 		return Errf(KindUnavailable, "cannot write activity log: %v", err)
 	}
-	defer f.Close()
 	for _, e := range evs {
-		fmt.Fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, esc(e.From), esc(e.To))
+		if _, err := fmt.Fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", e.At.Format(time.RFC3339), e.ID, e.Actor, e.Field, esc(e.From), esc(e.To)); err != nil {
+			f.Close()
+			return Errf(KindUnavailable, "cannot write activity log: %v", err)
+		}
+	}
+	if err := f.Close(); err != nil {
+		return Errf(KindUnavailable, "cannot close activity log: %v", err)
 	}
 	return nil
 }
