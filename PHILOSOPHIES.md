@@ -1,6 +1,6 @@
 # Philosophies
 
-The benchmark builds the human front-end and the AI front-end over the same core. The final AI binary uses `FEATURES=me,onearg,manyc`, as did the preceding smoke and rerun. Optional features excluded from that build are not claimed here.
+The benchmark builds the human front-end and the AI front-end over the same core. The final AI binary uses `FEATURES=me,onearg,manyc`, as did the preceding smoke and rerun. Optional features excluded from that build are not claimed here. Rows marked v6 describe the next build, `FEATURES=me,onearg,manyc,topics,outfile`, which has no benchmark result yet.
 
 | Rule | Human CLI | AI CLI |
 |---|---|---|
@@ -11,6 +11,9 @@ The benchmark builds the human front-end and the AI front-end over the same core
 | Errors | Plain explanation with usage or recovery suggestions | JSON error with kind, message and applicable fix commands or candidates |
 | Exit status | 0 success, 1 failure, 2 usage error | 0 success; separate codes for input, missing task, conflict, timeout and unavailable store |
 | Help | Command help, examples, JSON field names | Command help, examples, JSON field names, embedded agent docs |
+| Help by job (v6) | Command help only | `docs agents --index` prints the basics and a topic list; `docs agents TOPIC` prints one job's commands |
+| Large results (v6) | Shell redirection | `-o FILE` on read commands, with a notice on stderr; shell redirection also works |
+| Agent skill (v6) | None | `plugin/skills/tsk/SKILL.md`: which command does each job, and how to change tasks safely |
 | Guessed names | Suggestions for mistakes | Suggestions plus hidden command and flag aliases |
 | Missing input | Prompts on a terminal; usage error otherwise | Error with an example command; no interactive prompt |
 | Destructive confirmation | Prompt on a terminal; `--force` otherwise | Explicit `--yes` (also accepts force/confirm aliases) |

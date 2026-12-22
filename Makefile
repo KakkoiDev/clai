@@ -1,7 +1,7 @@
 # bin/human/tsk and bin/agent/tsk share one core; same binary name, separate PATHs.
 # VERSION names a CLI iteration: make human agent VERSION=v2 -> bin/human-v2/tsk, bin/agent-v2/tsk
 VERSION ?= v1
-# FEATURES picks the v3 agent changes compiled in: all, none, or a comma list of guide,end,dryrun,confirm.
+# FEATURES picks the v3 agent changes compiled in: all, none, or a comma list of guide,end,dryrun,confirm,me,hint,onearg,manyc,manyu,topics,outfile.
 FEATURES ?= all
 
 .PHONY: all test human agent seed
