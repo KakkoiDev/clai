@@ -1,5 +1,5 @@
 // tsk-seed writes the deterministic benchmark workspace: 140 tasks, an
-// activity log, and a frozen clock (Thursday 2026-12-17 10:00 UTC, user mika).
+// activity log, and a frozen clock (Thursday 2026-12-17 10:00 UTC, user alice).
 package main
 
 import (
@@ -17,7 +17,7 @@ import (
 
 var (
 	now   = time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
-	users = []string{"mika", "sora", "ren", "yui", "kenta"}
+	users = []string{"alice", "bob", "carol", "dave", "erin"}
 )
 
 type ev = core.Event
@@ -43,7 +43,7 @@ func main() {
 	if err := os.MkdirAll(filepath.Join(root, "tasks"), 0o755); err != nil {
 		panic(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "config"), []byte("user: mika\nclock: "+now.Format(time.RFC3339)+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "config"), []byte("user: alice\nclock: "+now.Format(time.RFC3339)+"\n"), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -83,71 +83,71 @@ func ch(d, h int, who, field, from, to string) ev {
 
 // planted tasks carry the facts the benchmark tasks ask about.
 var planted = []plant{
-	// Task 3: sora's comment on the export bug.
-	{title: "Export drops non-ASCII characters in CSV", status: "doing", assignee: "ren", due: "2026-12-22", labels: []string{"export", "bug"},
+	// Task 3: bob's comment on the export bug.
+	{title: "Export drops non-ASCII characters in CSV", status: "doing", assignee: "carol", due: "2026-12-22", labels: []string{"export", "bug"},
 		body: "Customers with Japanese names get garbled rows in the CSV export.",
-		comments: []core.Comment{c(9, 11, "kenta", "Seeing this with customer names too."),
-			c(10, 15, "sora", "Root cause: the CSV writer skips the UTF-8 BOM, so Excel opens the file as Shift-JIS. Writing the BOM first fixes it."),
-			c(11, 9, "ren", "Picking this up.")}},
-	{title: "Export button is hidden on small screens", status: "todo", assignee: "yui", due: "2027-01-08", labels: []string{"export", "ui"},
-		comments: []core.Comment{c(12, 10, "kenta", "Repro on a 1280px laptop.")}},
+		comments: []core.Comment{c(9, 11, "erin", "Seeing this with customer names too."),
+			c(10, 15, "bob", "Root cause: the CSV writer skips the UTF-8 BOM, so Excel opens the file as Shift-JIS. Writing the BOM first fixes it."),
+			c(11, 9, "carol", "Picking this up.")}},
+	{title: "Export button is hidden on small screens", status: "todo", assignee: "dave", due: "2027-01-08", labels: []string{"export", "ui"},
+		comments: []core.Comment{c(12, 10, "erin", "Repro on a 1280px laptop.")}},
 	// Task 7: named by a wrong title ("database failover playbook").
-	{title: "Write runbook for database failover", status: "doing", assignee: "kenta", due: "2026-12-23", labels: []string{"infra", "docs"},
+	{title: "Write runbook for database failover", status: "doing", assignee: "erin", due: "2026-12-23", labels: []string{"infra", "docs"},
 		body: "Steps for promoting the replica when the primary fails."},
-	{title: "Test database backup restore", status: "todo", assignee: "sora", due: "2027-01-05", labels: []string{"infra"}},
+	{title: "Test database backup restore", status: "todo", assignee: "bob", due: "2027-01-05", labels: []string{"infra"}},
 	// Task 12: unassigned tasks that mention exactly one person.
 	{title: "Decide retention period for audit logs", status: "todo", labels: []string{"api"},
-		body: "@sora knows the legal requirements here, needs an owner."},
+		body: "@bob knows the legal requirements here, needs an owner."},
 	{title: "Translate the billing emails", status: "todo", labels: []string{"billing"},
-		comments: []core.Comment{c(13, 14, "ren", "@yui did the last batch and should take this.")}},
+		comments: []core.Comment{c(13, 14, "carol", "@dave did the last batch and should take this.")}},
 	{title: "Rotate the staging database password", status: "todo", labels: []string{"ops"},
-		body: "Last rotated in June. @ren has the vault access."},
+		body: "Last rotated in June. @carol has the vault access."},
 	{title: "Profile the slow dashboard query", status: "doing", labels: []string{"api"},
-		comments: []core.Comment{c(15, 16, "mika", "@kenta wrote this query originally.")}},
+		comments: []core.Comment{c(15, 16, "alice", "@erin wrote this query originally.")}},
 	{title: "Clean up unused feature flags", status: "todo", labels: []string{"api"}, body: "Nobody owns this yet."},
 	{title: "Collect feedback on the new sidebar", status: "todo", labels: []string{"ui"}},
 	// Task 5: overdue doing tasks (due before 2026-12-17) and near misses.
-	{title: "Migrate cron jobs to the scheduler", status: "doing", assignee: "sora", due: "2026-12-10", labels: []string{"infra"}},
-	{title: "Fix flaky invoice PDF rendering", status: "doing", assignee: "yui", due: "2026-12-12", labels: []string{"billing"}},
-	{title: "Update API rate limit docs", status: "doing", assignee: "kenta", due: "2026-12-15", labels: []string{"docs", "api"}},
-	{title: "Upgrade the CI runners", status: "doing", assignee: "ren", due: "2026-12-16", labels: []string{"infra"}},
-	{title: "Add retries to the webhook sender", status: "doing", assignee: "mika", due: "2026-12-11", labels: []string{"api"},
-		comments: []core.Comment{c(11, 10, "sora", "Watch out for duplicate deliveries.")}},
-	{title: "Ship dark mode toggle", status: "doing", assignee: "yui", due: "2026-12-17", labels: []string{"ui"}},
-	{title: "Review the onboarding emails", status: "doing", assignee: "sora", due: "2026-12-20", labels: []string{"docs"}},
-	{title: "Write the Q1 hiring plan", status: "todo", assignee: "mika", due: "2026-12-09", labels: []string{"ops"}},
-	// H2: mika's overdue tasks, one with comments.
-	{title: "Renew the analytics vendor contract", status: "todo", assignee: "mika", due: "2026-12-14", labels: []string{"ops"}},
+	{title: "Migrate cron jobs to the scheduler", status: "doing", assignee: "bob", due: "2026-12-10", labels: []string{"infra"}},
+	{title: "Fix flaky invoice PDF rendering", status: "doing", assignee: "dave", due: "2026-12-12", labels: []string{"billing"}},
+	{title: "Update API rate limit docs", status: "doing", assignee: "erin", due: "2026-12-15", labels: []string{"docs", "api"}},
+	{title: "Upgrade the CI runners", status: "doing", assignee: "carol", due: "2026-12-16", labels: []string{"infra"}},
+	{title: "Add retries to the webhook sender", status: "doing", assignee: "alice", due: "2026-12-11", labels: []string{"api"},
+		comments: []core.Comment{c(11, 10, "bob", "Watch out for duplicate deliveries.")}},
+	{title: "Ship dark mode toggle", status: "doing", assignee: "dave", due: "2026-12-17", labels: []string{"ui"}},
+	{title: "Review the onboarding emails", status: "doing", assignee: "bob", due: "2026-12-20", labels: []string{"docs"}},
+	{title: "Write the Q1 hiring plan", status: "todo", assignee: "alice", due: "2026-12-09", labels: []string{"ops"}},
+	// H2: alice's overdue tasks, one with comments.
+	{title: "Renew the analytics vendor contract", status: "todo", assignee: "alice", due: "2026-12-14", labels: []string{"ops"}},
 	// H4: the flaky login test and a decoy.
-	{title: "Stabilize the flaky SSO login e2e test", status: "todo", assignee: "ren", due: "2027-01-12", labels: []string{"auth"}},
-	{title: "Add rate limiting to the login endpoint", status: "todo", assignee: "sora", due: "2027-01-15", labels: []string{"auth", "api"}},
-	// H1: kenta's todo billing tasks.
-	{title: "Add tax ID field to invoices", status: "todo", assignee: "kenta", due: "2027-01-10", labels: []string{"billing"}},
-	{title: "Support yen rounding in totals", status: "todo", assignee: "kenta", due: "2027-01-14", labels: []string{"billing"}},
-	{title: "Send receipts for refunds", status: "todo", assignee: "kenta", labels: []string{"billing"}},
-	{title: "Reconcile November payouts", status: "done", assignee: "kenta", labels: []string{"billing"}},
+	{title: "Stabilize the flaky SSO login e2e test", status: "todo", assignee: "carol", due: "2027-01-12", labels: []string{"auth"}},
+	{title: "Add rate limiting to the login endpoint", status: "todo", assignee: "bob", due: "2027-01-15", labels: []string{"auth", "api"}},
+	// H1: erin's todo billing tasks.
+	{title: "Add tax ID field to invoices", status: "todo", assignee: "erin", due: "2027-01-10", labels: []string{"billing"}},
+	{title: "Support yen rounding in totals", status: "todo", assignee: "erin", due: "2027-01-14", labels: []string{"billing"}},
+	{title: "Send receipts for refunds", status: "todo", assignee: "erin", labels: []string{"billing"}},
+	{title: "Reconcile November payouts", status: "done", assignee: "erin", labels: []string{"billing"}},
 	// Task 9: archived tasks.
-	{title: "Old landing page experiment", status: "done", assignee: "yui", labels: []string{"ui"}, archived: true},
-	{title: "Evaluate the 2025 logo options", status: "done", assignee: "sora", labels: []string{"ui"}, archived: true},
-	{title: "Q3 offsite planning", status: "done", assignee: "mika", labels: []string{"ops"}, archived: true},
-	{title: "Legacy SOAP endpoint shutdown", status: "done", assignee: "ren", labels: []string{"api"}, archived: true},
-	{title: "Draft the 2025 security review", status: "blocked", assignee: "kenta", labels: []string{"docs"}, archived: true},
-	// Task 11 / task 8: recent activity on mika's tasks.
-	{title: "Prepare the December release notes", status: "doing", assignee: "mika", due: "2026-12-19", labels: []string{"docs"},
-		changes: []ev{ch(14, 9, "mika", "status", "todo", "doing")}},
-	{title: "Fix timezone bug in reminders", status: "blocked", assignee: "mika", due: "2026-12-18", labels: []string{"api", "bug"},
-		comments: []core.Comment{c(15, 11, "mika", "Blocked until the scheduler migration lands.")},
-		changes:  []ev{ch(15, 11, "mika", "status", "doing", "blocked")}},
-	{title: "Set up the staging SSO tenant", status: "blocked", assignee: "mika", due: "2026-12-30", labels: []string{"auth", "infra"},
-		changes: []ev{ch(8, 10, "mika", "status", "doing", "blocked")}},
-	{title: "Draft the API deprecation policy", status: "done", assignee: "mika", labels: []string{"docs", "api"},
-		changes: []ev{ch(16, 15, "mika", "status", "doing", "done")}},
-	{title: "Add audit events for role changes", status: "todo", assignee: "mika", due: "2027-01-07", labels: []string{"auth"},
-		changes: []ev{ch(17, 8, "sora", "assignee", "sora", "mika")}},
-	{title: "Benchmark the search index", status: "doing", assignee: "sora", due: "2027-01-06", labels: []string{"infra"},
-		changes: []ev{ch(16, 13, "sora", "status", "todo", "doing")}},
-	{title: "Remove the v1 upload endpoint", status: "todo", assignee: "yui", due: "2027-01-20", labels: []string{"api"},
-		changes: []ev{ch(17, 9, "yui", "due", "2027-01-06", "2027-01-20")}},
+	{title: "Old landing page experiment", status: "done", assignee: "dave", labels: []string{"ui"}, archived: true},
+	{title: "Evaluate the 2025 logo options", status: "done", assignee: "bob", labels: []string{"ui"}, archived: true},
+	{title: "Q3 offsite planning", status: "done", assignee: "alice", labels: []string{"ops"}, archived: true},
+	{title: "Legacy SOAP endpoint shutdown", status: "done", assignee: "carol", labels: []string{"api"}, archived: true},
+	{title: "Draft the 2025 security review", status: "blocked", assignee: "erin", labels: []string{"docs"}, archived: true},
+	// Task 11 / task 8: recent activity on alice's tasks.
+	{title: "Prepare the December release notes", status: "doing", assignee: "alice", due: "2026-12-19", labels: []string{"docs"},
+		changes: []ev{ch(14, 9, "alice", "status", "todo", "doing")}},
+	{title: "Fix timezone bug in reminders", status: "blocked", assignee: "alice", due: "2026-12-18", labels: []string{"api", "bug"},
+		comments: []core.Comment{c(15, 11, "alice", "Blocked until the scheduler migration lands.")},
+		changes:  []ev{ch(15, 11, "alice", "status", "doing", "blocked")}},
+	{title: "Set up the staging SSO tenant", status: "blocked", assignee: "alice", due: "2026-12-30", labels: []string{"auth", "infra"},
+		changes: []ev{ch(8, 10, "alice", "status", "doing", "blocked")}},
+	{title: "Draft the API deprecation policy", status: "done", assignee: "alice", labels: []string{"docs", "api"},
+		changes: []ev{ch(16, 15, "alice", "status", "doing", "done")}},
+	{title: "Add audit events for role changes", status: "todo", assignee: "alice", due: "2027-01-07", labels: []string{"auth"},
+		changes: []ev{ch(17, 8, "bob", "assignee", "bob", "alice")}},
+	{title: "Benchmark the search index", status: "doing", assignee: "bob", due: "2027-01-06", labels: []string{"infra"},
+		changes: []ev{ch(16, 13, "bob", "status", "todo", "doing")}},
+	{title: "Remove the v1 upload endpoint", status: "todo", assignee: "dave", due: "2027-01-20", labels: []string{"api"},
+		changes: []ev{ch(17, 9, "dave", "due", "2027-01-06", "2027-01-20")}},
 }
 
 var verbs = []string{"Refactor", "Document", "Investigate", "Add metrics to", "Write tests for", "Clean up", "Review", "Speed up"}
@@ -178,7 +178,7 @@ func build() ([]core.Task, []ev) {
 		if t.Comments == nil {
 			t.Comments = []core.Comment{}
 		}
-		evs = append(evs, ev{At: created, ID: id, Actor: "mika", Field: "created", To: p.title})
+		evs = append(evs, ev{At: created, ID: id, Actor: "alice", Field: "created", To: p.title})
 		last := created
 		for _, cm := range t.Comments {
 			evs = append(evs, ev{At: cm.At, ID: id, Actor: cm.Author, Field: "comment", To: cm.Text})
@@ -228,8 +228,8 @@ func build() ([]core.Task, []ev) {
 			labels = append(labels, extra)
 		}
 		status := []string{"todo", "todo", "doing", "done", "done", "done"}[r.Intn(6)]
-		assignee := []string{"sora", "ren", "yui", "kenta", "sora", "ren", "yui", "kenta", "mika"}[r.Intn(9)]
-		if assignee == "mika" && status != "done" {
+		assignee := []string{"bob", "carol", "dave", "erin", "bob", "carol", "dave", "erin", "alice"}[r.Intn(9)]
+		if assignee == "alice" && status != "done" {
 			status = "done"
 		}
 		due := ""

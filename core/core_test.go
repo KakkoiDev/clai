@@ -14,7 +14,7 @@ func ws(t *testing.T, config string) *Store {
 	if err := os.MkdirAll(filepath.Join(d, DirName, "tasks"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(d, DirName, "config"), []byte("user: mika\nclock: 2026-12-17T10:00:00Z\n"+config), 0o644)
+	os.WriteFile(filepath.Join(d, DirName, "config"), []byte("user: alice\nclock: 2026-12-17T10:00:00Z\n"+config), 0o644)
 	s, err := Open(d)
 	if err != nil {
 		t.Fatal(err)
@@ -24,8 +24,8 @@ func ws(t *testing.T, config string) *Store {
 
 func TestFormatRoundTrip(t *testing.T) {
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	in := Task{ID: "T-0001", Title: "Fix it", Status: "doing", Assignee: "sora", Labels: []string{"a", "b"}, Due: "2026-12-31",
-		Created: at, Updated: at, Body: "line one\n\nline two", Comments: []Comment{{At: at, Author: "ren", Text: "ok: done"}}}
+	in := Task{ID: "T-0001", Title: "Fix it", Status: "doing", Assignee: "bob", Labels: []string{"a", "b"}, Due: "2026-12-31",
+		Created: at, Updated: at, Body: "line one\n\nline two", Comments: []Comment{{At: at, Author: "carol", Text: "ok: done"}}}
 	out, err := ParseTask(FormatTask(in))
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestFormatRoundTrip(t *testing.T) {
 func TestCreateConflictAndIfNotExists(t *testing.T) {
 	s := ws(t, "")
 	a, created, err := s.Create(CreateSpec{Title: "Ship it", Assignee: "me"}, false)
-	if err != nil || !created || a.Assignee != "mika" {
+	if err != nil || !created || a.Assignee != "alice" {
 		t.Fatalf("create: %v %v %+v", err, created, a)
 	}
 	if _, _, err := s.Create(CreateSpec{Title: "ship IT"}, false); AsError(err).Kind != KindConflict {
@@ -104,8 +104,8 @@ func TestParseDate(t *testing.T) {
 }
 
 func TestMentions(t *testing.T) {
-	tk := Task{Body: "ask @sora", Comments: []Comment{{Text: "@yui and @sora"}}}
-	if got := tk.Mentions(); !reflect.DeepEqual(got, []string{"sora", "yui"}) {
+	tk := Task{Body: "ask @bob", Comments: []Comment{{Text: "@dave and @bob"}}}
+	if got := tk.Mentions(); !reflect.DeepEqual(got, []string{"bob", "dave"}) {
 		t.Fatalf("got %v", got)
 	}
 }

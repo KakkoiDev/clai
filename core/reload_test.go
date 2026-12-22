@@ -30,7 +30,7 @@ func seeded(t *testing.T, n int) *Store {
 func TestWritesReuseTheLoadWhenNoOtherWriterWrote(t *testing.T) {
 	s := seeded(t, 3)
 	before := loads
-	user := "sora"
+	user := "bob"
 	for _, id := range []string{"T-0001", "T-0002", "T-0003"} {
 		if _, err := s.Update(id, Patch{Assignee: &user}); err != nil {
 			t.Fatal(err)
@@ -54,12 +54,12 @@ func TestWriteSeesAnotherWritersChange(t *testing.T) {
 	if _, err := s2.Update("T-0001", Patch{Title: &title}); err != nil {
 		t.Fatal(err)
 	}
-	user := "sora"
+	user := "bob"
 	got, err := s1.Update("T-0001", Patch{Assignee: &user})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != title || got.Assignee != "sora" {
+	if got.Title != title || got.Assignee != "bob" {
 		t.Fatalf("lost update: %+v", got)
 	}
 	if _, err := s2.Delete("T-0002", true); err != nil {
@@ -72,7 +72,7 @@ func TestWriteSeesAnotherWritersChange(t *testing.T) {
 
 func TestWriteAfterAFailedWriteByAnotherWriterSeesItsSavedChange(t *testing.T) {
 	s1 := seeded(t, 1)
-	if err := os.WriteFile(filepath.Join(s1.Root, "config"), []byte("user: mika\nclock: 2026-12-17T10:00:00Z\nfault: commit-then-timeout\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s1.Root, "config"), []byte("user: alice\nclock: 2026-12-17T10:00:00Z\nfault: commit-then-timeout\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s2, err := Open(filepath.Dir(s1.Root))
@@ -100,7 +100,7 @@ func TestOpenThenWriteByIDReadsNoOtherTaskFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	user := "sora"
+	user := "bob"
 	if _, err := s2.Update("T-0002", Patch{Assignee: &user}); err != nil {
 		t.Fatal(err)
 	}

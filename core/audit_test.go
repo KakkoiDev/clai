@@ -114,7 +114,7 @@ func TestCreateNoneIsUnassignedAndActivityCanFilterIt(t *testing.T) {
 func TestUnassignedActivityIncludesOnlyUnassigned(t *testing.T) {
 	s := ws(t, "")
 	a, _, _ := s.Create(CreateSpec{Title: "Unassigned"}, false)
-	s.Create(CreateSpec{Title: "Assigned", Assignee: "sora"}, false)
+	s.Create(CreateSpec{Title: "Assigned", Assignee: "bob"}, false)
 	evs, err := s.Activity(nil, "none", "")
 	if err != nil || len(evs) != 1 || evs[0].ID != a.ID {
 		t.Fatalf("unassigned activity: %+v %v", evs, err)
@@ -185,7 +185,7 @@ func TestReadRejectsCorruptTaskIdentityAndMetadata(t *testing.T) {
 
 func TestMetadataCannotInjectTaskFields(t *testing.T) {
 	for _, c := range []CreateSpec{
-		{Title: "User injection", Assignee: "sora\nstatus: done"},
+		{Title: "User injection", Assignee: "bob\nstatus: done"},
 		{Title: "Label injection", Labels: []string{"infra\narchived: true"}},
 	} {
 		s := ws(t, "")
@@ -198,7 +198,7 @@ func TestMetadataCannotInjectTaskFields(t *testing.T) {
 	}
 	s := ws(t, "")
 	a, _, _ := s.Create(CreateSpec{Title: "Safe"}, false)
-	user := "sora\nstatus: done"
+	user := "bob\nstatus: done"
 	for _, p := range []Patch{{Assignee: &user}, {AddLabels: []string{"infra\narchived: true"}}} {
 		if _, err := s.Update(a.ID, p); err == nil || AsError(err).Kind != KindBadInput {
 			t.Errorf("unsafe patch accepted: %v", err)

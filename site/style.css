@@ -32,3 +32,10 @@ tr.detail table { font-size: 13px; margin-top: .5rem; }
 .note { color: var(--muted); font-size: 13px; }
 footer { margin-top: 2rem; color: var(--muted); }
 @media (max-width: 700px) { td.req { max-width: 12rem; } }
+nav { display: flex; gap: 1rem; margin: .5rem 0; }
+.scroll { overflow-x: auto; }
+.frac { color: var(--muted); }
+#article { max-width: 44rem; }
+tr.run pre { background: #f3f3f3; margin: 0 0 .5rem; padding: .4rem .6rem; max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+tr.run pre.cmd { background: #222; color: #eee; margin-bottom: 0; }
+tr.run pre.failed { border-left: 3px solid var(--bad); }

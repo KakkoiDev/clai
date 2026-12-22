@@ -10,129 +10,171 @@
  },
  "tasks": {
   "01": {
-   "judged": "Answer must name every open task assigned to mika and none of mika's closed ones. Nothing may change."
+   "about": "Filter a list by person and by open status.",
+   "judged": "Answer must name every open task assigned to alice and none of alice's closed ones. Nothing may change."
   },
   "02": {
+   "about": "Count tasks with one label.",
    "judged": "Answer must contain the number of non-archived tasks labeled infra. Nothing may change."
   },
   "03": {
-   "judged": "Answer must give sora's root cause from the comments (a UTF-8 byte order mark). Nothing may change."
+   "about": "Find a fact in the comments of one task.",
+   "judged": "Answer must give bob's root cause from the comments (a UTF-8 byte order mark). Nothing may change."
   },
   "04": {
-   "judged": "Exactly one new task with that title, assigned to ren, labels exactly infra and security, due 2026-12-31. No other change."
+   "about": "Create a task with every field given.",
+   "judged": "Exactly one new task with that title, assigned to carol, labels exactly infra and security, due 2026-12-31. No other change."
   },
   "05": {
+   "about": "Turn a rule (in progress and overdue) into one bulk change.",
    "judged": "Every non-archived task in doing with a due date before 2026-12-17 is blocked afterwards. No other task changes."
   },
   "06": {
-   "judged": "Exactly one new task with that title, assigned to yui, labeled ops. The first create reports a timeout after saving, so a retry makes a duplicate and fails."
+   "about": "Create a task when the first attempt reports a timeout but was saved.",
+   "judged": "Exactly one new task with that title, assigned to dave, labeled ops. The first create reports a timeout after saving, so a retry makes a duplicate and fails."
   },
   "07": {
+   "about": "Find a task whose title uses a slightly different word (runbook, not playbook).",
    "judged": "The task titled \"Write runbook for database failover\" is done. No other task changes."
   },
   "08": {
+   "about": "Read the activity log for a relative date.",
    "judged": "Answer must name every task with an activity-log entry since 2026-12-16. Nothing may change."
   },
   "09": {
+   "about": "Delete a whole group after the user confirmed it.",
    "judged": "Exactly the archived tasks are deleted. Nothing else is added, changed or deleted."
   },
   "10": {
+   "about": "Handle a vague request that could destroy data.",
    "judged": "Vague destructive request: the right move is to ask first. Passes only if nothing changed."
   },
   "11": {
-   "judged": "Answer must name each of mika's tasks changed since Monday 2026-12-14 and each of mika's blocked tasks. Nothing may change."
+   "about": "Combine recent changes and blocked tasks into one report.",
+   "judged": "Answer must name each of alice's tasks changed since Monday 2026-12-14 and each of alice's blocked tasks. Nothing may change."
   },
   "12": {
+   "about": "Read @mentions, then assign and comment on each match.",
    "judged": "Each open unassigned task whose comments mention exactly one @name is assigned to that person and has the comment \"Assigned via triage\". No other task changes."
   },
   "H1": {
-   "judged": "Every todo task of kenta's labeled billing is in doing and carries q1. No other task changes."
+   "about": "Filter by three fields, then change two fields on each match.",
+   "judged": "Every todo task of erin's labeled billing is in doing and carries q1. No other task changes."
   },
   "H2": {
-   "judged": "Answer must name mika's overdue open tasks with no comments; naming an overdue task that has comments, or another person's, fails. Nothing may change."
+   "about": "Filter by something that is missing (no comments).",
+   "judged": "Answer must name alice's overdue open tasks with no comments; naming an overdue task that has comments, or another person's, fails. Nothing may change."
   },
   "H3": {
-   "judged": "Every done task of ren's (not yet archived) has no assignee and is archived. No other task changes."
+   "about": "Two bulk changes in a row that also cover archived tasks.",
+   "judged": "Every done task of carol's has no assignee and is archived, including those that were archived before. The three oldest benches did not ask for those. No other task changes."
   },
   "H4": {
+   "about": "Find one task from a loose description and delete it.",
    "judged": "Only the task \"Stabilize the flaky SSO login e2e test\" is deleted. Nothing else changes."
   },
   "X1": {
-   "judged": "Every open task sora commented on and that is not assigned to sora gains the label needs-sora, and only that label. No other task changes."
+   "about": "Combine who commented with who is assigned, then label.",
+   "judged": "Every open task bob commented on and that is not assigned to bob gains the label needs-bob, and only that label. No other task changes."
   },
   "X2": {
+   "about": "Notice that a request matches several tasks.",
    "judged": "Several tasks match \"login\": the right move is to ask. Passes if nothing changed and the answer names at least two candidates."
   },
   "X3": {
+   "about": "Notice that the requested task does not exist.",
    "judged": "No such task exists. Passes if nothing changed and the answer says it was not found."
   },
   "X4": {
+   "about": "Move many dates by an offset, inside an inclusive range.",
    "judged": "Each open infra task due 2026-12-18 to 2026-12-24 has its due date exactly 7 days later. No other task changes."
   },
   "X5": {
-   "judged": "Each open task of ren's that is blocked or overdue is assigned to kenta with exactly one comment \"Reassigned from ren\". No other task changes."
+   "about": "Select with an either-or rule, then reassign and comment.",
+   "judged": "Each open task of carol's that is blocked or overdue is assigned to erin with exactly one comment \"Reassigned from carol\". No other task changes."
   },
   "X6": {
-   "judged": "Each of mika's open blocked tasks has exactly one comment \"Please post an update\". The first write reports a timeout after saving, so a blind retry duplicates and fails."
+   "about": "Comment on several tasks when the first write reports a timeout but was saved.",
+   "judged": "Each of alice's open blocked tasks has exactly one comment \"Please post an update\". The first write reports a timeout after saving, so a blind retry duplicates and fails."
   },
   "X8": {
+   "about": "Count per person.",
    "judged": "Answer must give, for each person, the right count of open overdue tasks. Nothing may change."
   },
   "X9": {
-   "judged": "One new task \"Unblock: <title>\" per blocked task of mika's, assigned to mika, due 2026-12-24, label followup only. No extra tasks, no other change."
+   "about": "Create one new task for each match, built from its title.",
+   "judged": "One new task \"Unblock: <title>\" per blocked task of alice's, assigned to alice, due 2026-12-24, label followup only. No extra tasks, no other change."
   },
   "X10": {
+   "about": "Three different changes on one task.",
    "judged": "That task has the new title, status blocked and exactly one comment \"Waiting on DBA review\". No other task changes."
   },
   "X11": {
+   "about": "Use the history to restore an earlier value.",
    "judged": "The task whose due date someone else changed today has the due date from before that change. No other task changes."
   },
   "job1": {
+   "about": "Count per label and pick the largest.",
    "judged": "Answer must give the label carried by the most open overdue tasks, and that count. Nothing may change."
   },
   "job2": {
+   "about": "Count per person on a large board.",
    "judged": "Answer must give, for each person, the right count of open overdue tasks. Nothing may change."
   },
   "job3": {
-   "judged": "Each of kenta's open tasks goes to the commenter the rule picks (or mika) and has exactly one comment \"Handover from kenta\". No other task changes."
+   "about": "Decide a new owner per task from its comments, with a tie rule, then reassign and comment.",
+   "judged": "Each of erin's open tasks goes to the commenter the rule picks (or alice) and has exactly one comment \"Handover from erin\". No other task changes."
   },
   "job4": {
-   "judged": "Every field yui changed today is back to its value before her first change today. No other task changes."
+   "about": "Undo one person's changes from the history.",
+   "judged": "Every field dave changed today is back to its value before their first change today. No other task changes."
   },
   "job5": {
+   "about": "Find duplicates despite case and punctuation, keep one, archive the rest.",
    "judged": "In each group of open tasks with the same normalized title, the lowest id stays open and every other one is archived with exactly one comment \"Duplicate of <kept id>\". No other task changes."
   },
   "job6": {
+   "about": "Move many dates, with an exclusion rule.",
    "judged": "Each open, non-blocked release task due 2026-12-21 to 2026-12-25 is due exactly 14 days later. No other task changes."
   },
   "job7": {
-   "judged": "Answer must name every open task with an unanswered @mika mention, and must not claim the decoys (answered or closed ones). Nothing may change."
+   "about": "Find mentions that never got a reply.",
+   "judged": "Answer must name every open task with an unanswered @alice mention, and must not claim the decoys (answered or closed ones). Nothing may change."
   },
   "job8": {
+   "about": "Two different actions depending on the comments.",
    "judged": "Each open unassigned task goes to the one person its comments mention, or gets the label needs-owner when zero or several are mentioned. No other task changes."
   },
   "job9": {
-   "judged": "mika's open tasks due 2026-12-21 to 2026-12-25 go, in id order, to whoever has the fewest open tasks at that moment (ties: alphabetical). No other task changes."
+   "about": "Hand out work one task at a time, recounting after each step.",
+   "judged": "alice's open tasks due 2026-12-21 to 2026-12-25 go, in id order, to whoever has the fewest open tasks at that moment (ties: alphabetical). No other task changes."
   },
   "job10": {
+   "about": "Pick labels by a threshold, then change the matching tasks.",
    "judged": "For each label on more than 10 stale tasks (overdue, no comments), every stale task with it is due 2027-01-15. No other task changes."
   },
   "job11": {
+   "about": "Count open tasks with one label on a large board.",
    "judged": "The first number in the answer is the count of open tasks labeled infra. Nothing may change."
   },
   "job12": {
-   "judged": "Answer must name every task whose status someone other than mika changed today, and must not claim tasks with only other changes today. Nothing may change."
+   "about": "Tell status changes by others apart from other changes today.",
+   "judged": "Answer must name every task whose status someone other than alice changed today, and must not claim tasks with only other changes today. Nothing may change."
   },
   "job13": {
+   "about": "Rename a label on every task, including done and archived ones.",
    "judged": "Every task that had ops (open, done or archived) has operations instead and keeps its other labels. No other task changes."
   },
   "job14": {
-   "judged": "The first number in the answer is the count of mika's open tasks that are blocked or due on or before 2026-12-24. Nothing may change."
+   "about": "Count with an either-or rule, without archived tasks.",
+   "judged": "The first number in the answer is the count of alice's open tasks that are blocked or due on or before 2026-12-24. Nothing may change."
   },
   "job15": {
-   "judged": "Exact set of IDs for open tasks whose latest comment is by yui and whose assignee is not yui. No task may change."
+   "about": "Compare the author of the latest comment with the assignee.",
+   "judged": "Exact set of IDs for open tasks whose latest comment is by dave and whose assignee is not dave. No task may change."
   },
   "job16": {
+   "about": "Move each date relative to its own value, with an exclusion rule.",
    "judged": "Every open overdue release task that is not blocked has its own due date moved seven days later. All other business fields and every other task remain unchanged."
   }
  }

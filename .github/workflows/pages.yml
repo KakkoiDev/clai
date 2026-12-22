@@ -22,6 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 site/test_build.py
+      - run: python3 site/test_numbers_only.py
       - run: python3 site/build.py
       - run: git diff --exit-code site/data.json
       - if: github.event_name != 'pull_request'

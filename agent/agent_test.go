@@ -133,7 +133,7 @@ func TestSearchAcceptsAll(t *testing.T) {
 func TestHelpNamesCurrentUser(t *testing.T) {
 	dir := testws.New(t, 1)
 	out, _, _ := run(t, dir)
-	if !strings.Contains(out, "mika") || !strings.Contains(out, "--assignee me --overdue") {
+	if !strings.Contains(out, "alice") || !strings.Contains(out, "--assignee me --overdue") {
 		t.Fatalf("help:\n%s", out)
 	}
 }
@@ -185,7 +185,7 @@ func TestListsEndWithTotalsAndNext(t *testing.T) {
 	}{
 		{[]string{"list"}, []string{`"total":25`, `"returned":20`, `"next":"tsk list --all --cursor 20"`}},
 		{[]string{"list", "--text", "Task 3"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
-		{[]string{"list", "--assignee", "ren"}, []string{`"total":0`, `"next":"`}},
+		{[]string{"list", "--assignee", "carol"}, []string{`"total":0`, `"next":"`}},
 		{[]string{"search", "note"}, []string{`"total":1`, `"next":"tsk show T-0003"`}},
 		{[]string{"activity", "--all"}, []string{`"total":26`, `"next":"`}},
 	} {
@@ -229,12 +229,12 @@ func TestDryRunOnEveryWrite(t *testing.T) {
 	}{
 		{[]string{"update", "T-0001", "--status", "doing", "--due", "2026-12-24", "--dry-run"}, []string{`"field":"status"`, `"from":"todo"`, `"to":"doing"`, `"to":"2026-12-24"`}},
 		{[]string{"move", "done", "T-0001", "T-0002", "--dry-run"}, []string{`"id":"T-0001"`, `"id":"T-0002"`, `"to":"done"`}},
-		{[]string{"assign", "yui", "T-0003", "--dry-run"}, []string{`"from":"sora"`, `"to":"yui"`}},
+		{[]string{"assign", "dave", "T-0003", "--dry-run"}, []string{`"from":"bob"`, `"to":"dave"`}},
 		{[]string{"comment", "T-0001", "hello", "--dry-run"}, []string{`"field":"comment"`, `"to":"hello"`}},
 		{[]string{"archive", "T-0002", "--dry-run"}, []string{`"field":"archived"`, `"to":"true"`}},
 		{[]string{"create", "New thing", "--assignee", "me", "--dry-run"}, []string{`"field":"created"`, `"id":"T-0004"`}},
 		{[]string{"delete", "T-0003", "--dry-run"}, []string{`"field":"deleted"`, `"from":"Task 3"`}},
-		{[]string{"bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--dry-run"}, []string{`"id":"T-0003"`, `"to":"blocked"`}},
+		{[]string{"bulk", "update", "--assignee", "bob", "--set-status", "blocked", "--dry-run"}, []string{`"id":"T-0003"`, `"to":"blocked"`}},
 	} {
 		out, e, code := run(t, dir, c.argv...)
 		if code != 0 {
@@ -266,7 +266,7 @@ func TestDryRunOnEveryWrite(t *testing.T) {
 // The commit-then-timeout fault must not fire on a preview: the real write after it still sees the fault.
 func TestDryRunDoesNotConsumeFault(t *testing.T) {
 	dir := testws.New(t, 1)
-	os.WriteFile(filepath.Join(dir, ".tsk", "config"), []byte("user: mika\nclock: 2026-12-17T10:00:00Z\nfault: commit-then-timeout\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".tsk", "config"), []byte("user: alice\nclock: 2026-12-17T10:00:00Z\nfault: commit-then-timeout\n"), 0o644)
 	if _, e, code := run(t, dir, "comment", "T-0001", "x", "--dry-run"); code != 0 {
 		t.Fatalf("dry run: %d %s", code, e)
 	}
@@ -302,7 +302,7 @@ func TestFeaturesOffIsV2(t *testing.T) {
 	if _, _, code := run(t, dir, "update", "T-0001", "--status", "doing", "--dry-run"); code != 1 {
 		t.Fatalf("update accepts --dry-run with features off")
 	}
-	if out, _, _ := run(t, dir, "bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--dry-run"); !strings.Contains(out, `"would_update"`) {
+	if out, _, _ := run(t, dir, "bulk", "update", "--assignee", "bob", "--set-status", "blocked", "--dry-run"); !strings.Contains(out, `"would_update"`) {
 		t.Fatalf("bulk dry run not v2: %s", out)
 	}
 	if _, e, code := run(t, dir, "archive", "T-0001", "T-0002"); code != 0 {
@@ -358,8 +358,8 @@ func TestConfirmBeforeMultiTaskWrite(t *testing.T) {
 	for _, argv := range [][]string{
 		{"archive", "T-0001", "T-0002"},
 		{"move", "done", "T-0001 T-0002"},
-		{"assign", "yui", "T-0001", "T-0003"},
-		{"bulk", "update", "--assignee", "sora", "--set-status", "blocked"},
+		{"assign", "dave", "T-0001", "T-0003"},
+		{"bulk", "update", "--assignee", "bob", "--set-status", "blocked"},
 	} {
 		_, e, code := run(t, dir, argv...)
 		if code != 1 || !strings.Contains(e, "--yes") || !strings.Contains(e, "T-0001") {
@@ -378,7 +378,7 @@ func TestConfirmBeforeMultiTaskWrite(t *testing.T) {
 	if _, e, code := run(t, dir, "move", "done", "T-0002", "T-0003", "--yes"); code != 0 || testws.Get(t, dir, "T-0003").Status != "done" {
 		t.Fatalf("--yes refused: %s", e)
 	}
-	if _, e, code := run(t, dir, "bulk", "update", "--assignee", "sora", "--set-status", "blocked", "--yes"); code != 0 {
+	if _, e, code := run(t, dir, "bulk", "update", "--assignee", "bob", "--set-status", "blocked", "--yes"); code != 0 {
 		t.Fatalf("bulk --yes refused: %s", e)
 	}
 }
@@ -389,7 +389,7 @@ func TestListHeaderNamesUser(t *testing.T) {
 	feat(t, "me")
 	out, _, _ := run(t, dir, "list")
 	first := strings.SplitN(out, "\n", 2)[0]
-	if !strings.Contains(first, `"you":"mika"`) || !strings.Contains(first, `"today":"2026-12-17 Thursday"`) {
+	if !strings.Contains(first, `"you":"alice"`) || !strings.Contains(first, `"today":"2026-12-17 Thursday"`) {
 		t.Fatalf("first line %q", first)
 	}
 	var v map[string]any
@@ -456,12 +456,12 @@ func TestSpaceJoinedIDsRefused(t *testing.T) {
 func TestCommentOnManyTasks(t *testing.T) {
 	dir := testws.New(t, 3)
 	feat(t, "manyc")
-	if _, e, code := run(t, dir, "comment", "T-0001", "T-0002", "-m", "Handover from kenta"); code != 0 {
+	if _, e, code := run(t, dir, "comment", "T-0001", "T-0002", "-m", "Handover from erin"); code != 0 {
 		t.Fatalf("code %d: %s", code, e)
 	}
 	for _, id := range []string{"T-0001", "T-0002"} {
 		cs := testws.Get(t, dir, id).Comments
-		if len(cs) == 0 || cs[len(cs)-1].Text != "Handover from kenta" {
+		if len(cs) == 0 || cs[len(cs)-1].Text != "Handover from erin" {
 			t.Fatalf("%s comments %v", id, cs)
 		}
 	}
@@ -514,7 +514,7 @@ func TestHelpReadsNoTaskFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _, _ := run(t, dir)
-	if !strings.Contains(out, "You are mika") {
+	if !strings.Contains(out, "You are alice") {
 		t.Fatalf("help read the task files:\n%s", out)
 	}
 }

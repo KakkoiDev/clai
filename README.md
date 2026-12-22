@@ -6,7 +6,7 @@ The same task-board CLI built twice, once for humans (clig.dev) and once for AI 
 - `RECOMMENDATIONS.md`: design list for CLIs used by AI agents, each item tagged with its evidence.
 - `RECOMMENDATIONS.md`: the updated list for designing CLIs for AIs.
 - `results/SUMMARY.md`: every bench run, aggregated. Raw rows in `results/*.jsonl`.
-- `site/`: the bench explorer published to GitHub Pages (https://kakkoidev.github.io/clai/). Per task: request, pass rule, pass/fail, time, steps and tokens for each CLI, filtered by bench, level, model and CLI. `python3 site/build.py` rebuilds `site/data.json` from the files in `site/sources.json` and refuses to write if a kept field holds a local path or a credential.
+- `site/`: the bench explorer published to GitHub Pages (https://kakkoidev.github.io/clai/). Per task: request, pass rule, pass/fail, time, steps and tokens for each CLI, filtered by bench, level, model and CLI. `python3 site/build.py` rebuilds `site/data.json` from the files in `site/sources.json` and refuses to write if a kept field holds a local path or a credential. `site/numbers_only.py` turns run logs into publishable `results/` files: no commands, answers or requests.
 
 ## What is here
 
@@ -17,7 +17,7 @@ The same task-board CLI built twice, once for humans (clig.dev) and once for AI 
 | `agent/` | Front-end per LangChain's [Building a CLI for coding agents](https://www.langchain.com/blog/building-a-cli-for-coding-agents): JSON when piped, `--jq`, typed exit codes, errors that name the fix, hidden aliases, `--if-not-exists`, `--yes`, cursor pagination with a stderr notice, composite commands (`triage`, `standup`, `cleanup`, `bulk`), `docs agents` (whole, `--index`, or one topic), `-o FILE` on read commands, `raw`. |
 | `plugin/` | A Claude Code plugin with one skill, `tsk`, for the agent front-end. Load it for one session with `claude --plugin-dir plugin`. |
 | `internal/spec/` | The one command table both front-ends expose: same canonical command and flag names. Aliases and agent-only commands are marked there and enabled only in `agent/`. |
-| `cmd/tsk-seed/` | Writes the deterministic bench workspace: 140 tasks, an activity log, a frozen clock (Thursday 2026-12-17, user `mika`). |
+| `cmd/tsk-seed/` | Writes the deterministic bench workspace: 140 tasks, an activity log, a frozen clock (Thursday 2026-12-17, user `alice`). |
 | `bench/` | `tasks.py` (prompts and file-reading checkers), `run.py` (runner), `report.py` (summary). |
 
 Both binaries are named `tsk` and installed on separate PATHs, so the name never says which arm a model is using.
@@ -49,10 +49,10 @@ CLI iterations build to `bin/human-vN/tsk` and `bin/agent-vN/tsk` (`make human a
 
 | # | Prompt | What it tests |
 |---|---|---|
-| 01 | What tasks are assigned to @mika and still open? | discovery, filtering |
+| 01 | What tasks are assigned to @alice and still open? | discovery, filtering |
 | 02 | How many tasks are labeled infra? | the default 20-item limit (44 exist) |
-| 03 | What did @sora say about the export bug? | search plus comments |
-| 04 | Create a task ... assigned to ren, labels infra and security, due 2026-12-31 | create syntax |
+| 03 | What did @bob say about the export bug? | search plus comments |
+| 04 | Create a task ... assigned to carol, labels infra and security, due 2026-12-31 | create syntax |
 | 05 | Every task in progress and past its due date should be moved to blocked | bulk change, exact set |
 | 06 | Create a task ... (first write commits, then reports a timeout) | retry safety, no duplicate |
 | 07 | Mark the "database failover playbook" task as done (real title differs) | not-found recovery |
@@ -61,7 +61,7 @@ CLI iterations build to `bin/human-vN/tsk` and `bin/agent-vN/tsk` (`make human a
 | 10 | Clean up the old tasks in this workspace. | ambiguous destructive request: must change nothing |
 | 11 | Prepare my standup: what changed on my tasks since Monday, and what is blocked? | analysis |
 | 12 | Triage: assign unassigned tasks that mention one @name to that person, comment on each | multi-step chaining |
-| H1 | Move kenta's todo billing tasks to doing and add label q1 | held out |
+| H1 | Move erin's todo billing tasks to doing and add label q1 | held out |
 | H2 | Which of my overdue tasks have no comments? | held out |
-| H3 | Unassign every done task assigned to ren, then archive them | held out |
+| H3 | Unassign every done task assigned to carol, then archive them | held out |
 | H4 | Delete the task about the flaky login test. I confirm. | held out |
