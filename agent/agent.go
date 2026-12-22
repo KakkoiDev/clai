@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, manyu, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, manyu, topics, outfile, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -84,13 +84,29 @@ var writes = map[string]bool{"create": true, "update": true, "move": true, "assi
 
 var dryRunFlag = args.Flag{Name: "dry-run", Bool: true, Aliases: []string{"preview", "what-if"}, Help: "show exactly what would change; write nothing"}
 
-// flagsFor is the command's own flags, --dry-run on writes, and the global flags.
+// flagsFor is the command's own flags, the flags compiled in for it, and the global flags.
 func flagsFor(c *spec.Command) []args.Flag {
 	fl := append([]args.Flag{}, c.Flags...)
 	if on("dryrun") && writes[c.Name] && c.Name != "bulk" {
 		fl = append(fl, dryRunFlag)
 	}
-	return append(fl, globalFlags...)
+	if on("topics") && c.Name == "docs" {
+		fl = append(fl, indexFlag)
+	}
+	if !on("outfile") {
+		return append(fl, globalFlags...)
+	}
+	if reads[c.Name] {
+		fl = append(fl, outputFlag)
+	}
+	// --output names a file here, so it is no longer another name for --format.
+	for _, g := range globalFlags {
+		if g.Name == "format" {
+			g.Aliases = nil
+		}
+		fl = append(fl, g)
+	}
+	return fl
 }
 
 func Main() int {
@@ -246,7 +262,16 @@ func (a *app) run(argv []string) (code int) {
 		return a.fail(err)
 	}
 	if cmd.Name == "docs" {
-		a.docs()
+		switch {
+		case len(p.Pos) == 2 && !on("topics"):
+			return a.fail(core.Errf(core.KindBadInput, "unexpected arguments for 'tsk docs'; run 'tsk help docs' for usage"))
+		case len(p.Pos) == 2:
+			return a.docsTopic(p.Pos[1])
+		case p.Bools["index"]:
+			a.docsIndex()
+		default:
+			a.docs()
+		}
 		return exitOK
 	}
 	if cmd.Name == "guide" {
@@ -274,6 +299,9 @@ func (a *app) run(argv []string) (code int) {
 			return code
 		}
 		return a.preview()
+	}
+	if p.Has("output") {
+		return a.toFile(p.Str("output"))
 	}
 	return a.dispatch()
 }
@@ -1218,8 +1246,11 @@ Commands:
 		}
 		fmt.Fprintf(a.out, "  %-10s %s\n", c.Name, c.Summary)
 	}
-	fmt.Fprint(a.out, `
-Run 'tsk help COMMAND' for flags, or 'tsk docs agents' for the full reference.
+	ref := "or 'tsk docs agents' for the full reference."
+	if on("topics") {
+		ref = "or 'tsk docs agents --index' for the basics and one topic per job."
+	}
+	fmt.Fprint(a.out, "\nRun 'tsk help COMMAND' for flags, "+ref+`
 Exit codes: 0 ok, 1 bad input, 3 not found, 4 conflict, 5 timeout, 6 unavailable.
 `)
 	if hintOn() {
@@ -1271,16 +1302,23 @@ Every command accepts --jq EXPR.
 		if c.Name == "docs" || c.Name == "help" || c.Name == "guide" && !on("guide") {
 			continue
 		}
-		fmt.Fprintf(a.out, "## tsk %s %s\n%s\n", c.Name, c.Args, c.Summary)
-		for _, e := range c.Examples {
-			fmt.Fprintf(a.out, "  e.g. %s\n", e)
-		}
-		if len(c.Flags) > 0 {
-			fmt.Fprint(a.out, args.Usage(c.Flags))
-		}
-		fmt.Fprintln(a.out)
+		a.docsCommand(&c)
 	}
 	fmt.Fprintf(a.out, "Global flags:\n%s", args.Usage(globalFlags))
+	if on("outfile") {
+		fmt.Fprintf(a.out, "Read commands:\n%s", args.Usage([]args.Flag{outputFlag}))
+	}
+}
+
+func (a *app) docsCommand(c *spec.Command) {
+	fmt.Fprintf(a.out, "## tsk %s %s\n%s\n", c.Name, c.Args, c.Summary)
+	for _, e := range c.Examples {
+		fmt.Fprintf(a.out, "  e.g. %s\n", e)
+	}
+	if len(c.Flags) > 0 {
+		fmt.Fprint(a.out, args.Usage(c.Flags))
+	}
+	fmt.Fprintln(a.out)
 }
 
 // preview prints the events a --dry-run collected, one per line, and the command that would apply them.

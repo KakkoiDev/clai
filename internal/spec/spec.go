@@ -105,7 +105,7 @@ var Commands = []Command{
 			args.Flag{Name: "dry-run", Bool: true, Help: "show what would change"}),
 		Examples: []string{"tsk bulk update --status doing --overdue --set-status blocked --dry-run"}},
 	{Name: "guide", Aliases: []string{"cheatsheet", "howto", "quickstart"}, Summary: "Common jobs, one command each (start here)", AgentOnly: true},
-	{Name: "docs", Args: "agents", Summary: "Print the full command reference for agents", AgentOnly: true},
+	{Name: "docs", Args: "agents [TOPIC]", Summary: "Print the command reference for agents, whole or one topic", AgentOnly: true},
 	{Name: "raw", Args: "get|set ID FIELD [VALUE]", Summary: "Read or write one field directly (escape hatch)", AgentOnly: true},
 }
 
@@ -150,7 +150,7 @@ func ValidateArgs(c *Command, p *args.Parsed) error {
 	case "help":
 		invalid = len(p.Pos) > 1
 	case "docs":
-		invalid = len(p.Pos) != 1 || p.Pos[0] != "agents"
+		invalid = len(p.Pos) == 0 || len(p.Pos) > 2 || p.Pos[0] != "agents"
 	case "bulk":
 		invalid = len(p.Pos) > 1
 	case "raw":
