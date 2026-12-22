@@ -24,7 +24,8 @@ type topic struct {
 var topics = []topic{
 	{"find-tasks", "Find, count and read tasks", []string{"list", "search", "show", "whoami"}, []string{
 		"The first line of list has total: read counts from it, not from the number of lines.",
-		"Filters combine with AND; repeat --status for OR.",
+		"Filters combine with AND; repeat --status for OR. --status open is todo, doing and blocked.",
+		"A task without a due date has \"due\":null.",
 		"list filters on fields. search matches words in title, body and comments.",
 		"list items have no body or comments: use show ID, or --full.",
 	}},
@@ -37,7 +38,8 @@ var topics = []topic{
 		"After a timeout, check with tsk list --text before retrying.",
 	}},
 	{"change-tasks", "Change one or many tasks", []string{"update", "move", "assign", "comment", "bulk"}, []string{
-		"move, assign and comment -m take many ids, each as its own argument.",
+		"move, assign and comment -m take many ids.",
+		"A comment you repeat within 10 minutes is not added twice; --allow-duplicate adds it.",
 		"For the same change on every match, use bulk update with filters, first with --dry-run.",
 	}},
 	{"triage-and-remove", "Triage, archive and delete", []string{"triage", "cleanup", "archive", "unarchive", "delete"}, []string{

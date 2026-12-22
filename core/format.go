@@ -76,7 +76,7 @@ func ParseTask(s string) (Task, error) {
 				}
 			}
 		case "due":
-			t.Due = v
+			t.Due = Date(v)
 		case "created":
 			at, err := time.Parse(time.RFC3339, v)
 			if err != nil {

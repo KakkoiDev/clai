@@ -3,6 +3,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -11,6 +12,16 @@ import (
 )
 
 var Statuses = []string{"todo", "doing", "blocked", "done"}
+
+// Date is a YYYY-MM-DD day, or "" for none. In JSON none is null, so a filter like .due!=null skips it.
+type Date string
+
+func (d Date) MarshalJSON() ([]byte, error) {
+	if d == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(d))
+}
 
 type Comment struct {
 	At     time.Time `json:"at"`
@@ -24,7 +35,7 @@ type Task struct {
 	Status   string    `json:"status"`
 	Assignee string    `json:"assignee"`
 	Labels   []string  `json:"labels"`
-	Due      string    `json:"due"`
+	Due      Date      `json:"due"`
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
 	Archived bool      `json:"archived"`
@@ -60,7 +71,7 @@ func (t Task) Overdue(now time.Time) bool {
 	if t.Due == "" || !t.Open() {
 		return false
 	}
-	return t.Due < now.Format("2006-01-02")
+	return string(t.Due) < now.Format("2006-01-02")
 }
 
 func (t Task) HasLabel(l string) bool {

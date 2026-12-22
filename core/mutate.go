@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 type CreateSpec struct {
@@ -85,7 +86,7 @@ func (s *Store) create(c CreateSpec, ifNotExists bool) (Task, bool, error) {
 	return t, true, nil
 }
 
-func (s *Store) normDue(d string) (string, error) {
+func (s *Store) normDue(d string) (Date, error) {
 	if d == "" || d == "none" {
 		return "", nil
 	}
@@ -93,7 +94,7 @@ func (s *Store) normDue(d string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return t.Format("2006-01-02"), nil
+	return Date(t.Format("2006-01-02")), nil
 }
 
 func normLabels(ls []string) []string {
@@ -247,7 +248,7 @@ func (s *Store) update(ref string, p Patch) (Task, error) {
 		if err != nil {
 			return t, err
 		}
-		set("due", t.Due, v)
+		set("due", string(t.Due), string(v))
 		t.Due = v
 	}
 	if p.Body != nil {
@@ -280,25 +281,44 @@ func (s *Store) update(ref string, p Patch) (Task, error) {
 	return t, s.commit(t, evs)
 }
 
-func (s *Store) Comment(ref, text string) (Task, error) {
-	var t Task
-	err := s.write(func() (err error) { t, err = s.comment(ref, text); return err })
-	return t, err
+// retryWindow is how long the same text from the same author counts as a retry of one comment.
+const retryWindow = 10 * time.Minute
+
+func repeats(cs []Comment, c Comment) bool {
+	for _, o := range cs {
+		if o.Author == c.Author && o.Text == c.Text && c.At.Sub(o.At) <= retryWindow {
+			return true
+		}
+	}
+	return false
 }
 
-func (s *Store) comment(ref, text string) (Task, error) {
+// Comment adds a comment. The same text the user posted within retryWindow is
+// not added again (added=false) unless allowDuplicate.
+func (s *Store) Comment(ref, text string, allowDuplicate bool) (Task, bool, error) {
+	var t Task
+	var added bool
+	err := s.write(func() (err error) { t, added, err = s.comment(ref, text, allowDuplicate); return err })
+	return t, added, err
+}
+
+func (s *Store) comment(ref, text string, allowDuplicate bool) (Task, bool, error) {
 	t, err := s.Get(ref)
 	if err != nil {
-		return Task{}, err
+		return Task{}, false, err
 	}
 	text = oneLine(text)
 	if text == "" {
-		return t, Errf(KindBadInput, "comment text is required")
+		return t, false, Errf(KindBadInput, "comment text is required")
 	}
 	now := s.Now()
-	t.Comments = append(t.Comments, Comment{At: now, Author: s.User(), Text: text})
+	c := Comment{At: now, Author: s.User(), Text: text}
+	if !allowDuplicate && repeats(t.Comments, c) {
+		return t, false, nil
+	}
+	t.Comments = append(t.Comments, c)
 	t.Updated = now
-	return t, s.commit(t, []Event{{At: now, ID: t.ID, Actor: s.User(), Field: "comment", To: text}})
+	return t, true, s.commit(t, []Event{{At: now, ID: t.ID, Actor: s.User(), Field: "comment", To: text}})
 }
 
 // Delete removes a task file. confirmed must come from the front-end's

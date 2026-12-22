@@ -12,7 +12,7 @@ import (
 	"github.com/KakkoiDev/clai/internal/testws"
 )
 
-const v6 = "me,onearg,manyc,topics,outfile"
+const v6 = "me,manyc,topics,outfile"
 
 func TestDocsIndexListsBasicsAndTopicsOnly(t *testing.T) {
 	feat(t, v6)
@@ -188,7 +188,7 @@ func TestOutputNotOnWrites(t *testing.T) {
 }
 
 func TestTopicsAndOutfileOffKeepOldSurface(t *testing.T) {
-	feat(t, "me,onearg,manyc")
+	feat(t, "me,manyc")
 	dir := testws.New(t, 1)
 	for _, argv := range [][]string{{"docs", "agents", "find-tasks"}, {"docs", "agents", "--index"}} {
 		if _, _, code := run(t, dir, argv...); code != 1 {

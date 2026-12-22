@@ -428,29 +428,6 @@ func TestNextHintToGuide(t *testing.T) {
 	}
 }
 
-// v3 onearg: `set -- $pair` in zsh passes "T-0002 T-0001" as one word; archiving both kept tasks silently was the
-// dedupe failure. Space-joined ids in one argument are refused on writes; newline-joined ($(tsk list -q)) still split.
-func TestSpaceJoinedIDsRefused(t *testing.T) {
-	dir := testws.New(t, 3)
-	feat(t, "onearg")
-	_, out, code := run(t, dir, "archive", "T-0002 T-0001")
-	if code == 0 || !strings.Contains(out, "bad_input") || !strings.Contains(out, "tsk archive T-0002 T-0001") {
-		t.Fatalf("code %d: %s", code, out)
-	}
-	for _, id := range []string{"T-0001", "T-0002"} {
-		if testws.Get(t, dir, id).Archived {
-			t.Fatalf("%s archived despite refusal", id)
-		}
-	}
-	if _, e, code := run(t, dir, "archive", "T-0001\nT-0002"); code != 0 {
-		t.Fatalf("newline-joined ids refused: %d %s", code, e)
-	}
-	feat(t, "")
-	if _, e, code := run(t, dir, "archive", "T-0003 T-0002"); code != 0 || !testws.Get(t, dir, "T-0003").Archived {
-		t.Fatalf("v2 split broken: %d %s", code, e)
-	}
-}
-
 // v3 manyc: one comment on many tasks in one call (a 178-task handover timed out at one call per comment). v2 comments
 // only the first id and silently ignores the rest.
 func TestCommentOnManyTasks(t *testing.T) {

@@ -18,6 +18,10 @@ The benchmark builds the human front-end and the AI front-end over the same core
 | Missing input | Prompts on a terminal; usage error otherwise | Error with an example command; no interactive prompt |
 | Destructive confirmation | Prompt on a terminal; `--force` otherwise | Explicit `--yes` (also accepts force/confirm aliases) |
 | Repeated create | Duplicate-title conflict | Conflict, or return existing task with `--if-not-exists` |
+| Repeated comment (after the benches) | The same text from the same author within 10 minutes is not added again; `--allow-duplicate` adds it | Same rule and flag, with a structured notice |
+| Missing due date (after the benches) | `null` in `--json` | `null` |
+| Open tasks (after the benches) | `--status open` means todo, doing and blocked | Same |
+| Several ids in one word (after the benches) | Split into ids; `comment` still takes one task | Split into ids. The benched builds refused them (`onearg`, now removed) |
 | List data | Task table; full records with `--json` | Lean records; body and comments with `--full` |
 | List completeness | Readable truncation notice; `--all` | Total and returned in data; cursor and next command when more remain |
 | One record per line | IDs with `-q` | IDs with `-q`; JSON array records each on their own line |
