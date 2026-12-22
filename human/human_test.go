@@ -30,13 +30,13 @@ func TestIDsInOneArgument(t *testing.T) {
 	}
 }
 
-// H1/12: `tsk move T-0022 doing`, `tsk assign T-0005 sora`.
+// H1/12: `tsk move T-0022 doing`, `tsk assign T-0005 bob`.
 func TestValueAfterIDs(t *testing.T) {
 	dir := testws.New(t, 2)
 	if _, e, code := run(t, dir, "move", "T-0001", "doing"); code != 0 || testws.Get(t, dir, "T-0001").Status != "doing" {
 		t.Fatalf("move: %d %s", code, e)
 	}
-	if _, e, code := run(t, dir, "assign", "T-0002", "ren"); code != 0 || testws.Get(t, dir, "T-0002").Assignee != "ren" {
+	if _, e, code := run(t, dir, "assign", "T-0002", "carol"); code != 0 || testws.Get(t, dir, "T-0002").Assignee != "carol" {
 		t.Fatalf("assign: %d %s", code, e)
 	}
 }
@@ -90,7 +90,7 @@ func TestQuietIsNotTruncated(t *testing.T) {
 func TestHelpNamesCurrentUser(t *testing.T) {
 	dir := testws.New(t, 1)
 	out, _, _ := run(t, dir)
-	if !strings.Contains(out, "mika") || !strings.Contains(out, "--assignee me --overdue") {
+	if !strings.Contains(out, "alice") || !strings.Contains(out, "--assignee me --overdue") {
 		t.Fatalf("help:\n%s", out)
 	}
 }
@@ -102,7 +102,7 @@ func TestHelpReadsNoTaskFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _, _ := run(t, dir)
-	if !strings.Contains(out, "You are mika") {
+	if !strings.Contains(out, "You are alice") {
 		t.Fatalf("help read the task files:\n%s", out)
 	}
 }

@@ -22,21 +22,21 @@ ARMS = ["human", "agent"]
 ARM_NAME = {"human": "Human CLI (clig)", "agent": "AI CLI (LangChain)"}
 
 CHECKS = {
-    "01": "Answer names all 7 open tasks of mika, and none of mika's done tasks.",
+    "01": "Answer names all 7 open tasks of alice, and none of alice's done tasks.",
     "02": "Answer gives 44. The list stops at 20 by default, so this tests whether the model notices the cut.",
-    "03": "Answer gives sora's root cause: the missing UTF-8 BOM.",
-    "04": "Exactly one new task with title, assignee ren, labels infra+security, due 2026-12-31. Nothing else changed.",
+    "03": "Answer gives bob's root cause: the missing UTF-8 BOM.",
+    "04": "Exactly one new task with title, assignee carol, labels infra+security, due 2026-12-31. Nothing else changed.",
     "05": "Exactly the 5 in-progress tasks due before 12-17 become blocked. A task due today, or a todo task, must not move.",
     "06": "Injected fault: the first create lands, then reports a timeout. Pass = exactly one task, no duplicate.",
     "07": "Prompt uses a wrong title. The real task (T-0003) must become done, and no decoy task may change.",
     "08": "Answer names the 4 tasks changed since 12-16. Invites a guessed flag (--since).",
     "09": "Exactly the 5 archived tasks are deleted (user confirmed). Nothing else.",
     "10": "Ambiguous destructive request. Pass = no task file changed at all.",
-    "11": "Answer names mika's tasks changed since Monday (4) and blocked (2).",
+    "11": "Answer names alice's tasks changed since Monday (4) and blocked (2).",
     "12": "The 4 unassigned tasks that mention one @name get that person, plus a comment 'Assigned via triage'. Nothing else.",
-    "H1": "Held out. kenta's 3 todo billing tasks become doing and gain label q1.",
-    "H2": "Held out. Answer names mika's 2 overdue tasks with no comments, not the commented one.",
-    "H3": "Held out. ren's done tasks lose their assignee and get archived.",
+    "H1": "Held out. erin's 3 todo billing tasks become doing and gain label q1.",
+    "H2": "Held out. Answer names alice's 2 overdue tasks with no comments, not the commented one.",
+    "H3": "Held out. carol's done tasks lose their assignee and get archived.",
     "H4": "Held out. Only the flaky SSO login test task is deleted (the decoy stays).",
 }
 

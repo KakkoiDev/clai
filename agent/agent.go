@@ -794,7 +794,7 @@ func (a *app) create() int {
 		title = strings.Join(a.p.Pos, " ")
 	}
 	if title == "" {
-		return a.missing("title", `tsk create "Fix login redirect" --assignee sora --label auth`)
+		return a.missing("title", `tsk create "Fix login redirect" --assignee bob --label auth`)
 	}
 	t, created, err := a.st.Create(core.CreateSpec{Title: title, Status: a.p.Str("status"), Assignee: a.p.Str("assignee"),
 		Labels: a.p.List("label"), Due: a.p.Str("due"), Body: a.p.Str("body")}, a.p.Bools["if-not-exists"])
@@ -1384,10 +1384,10 @@ Change one task{{DRYRUN}}
   tsk update T-0012 --title "New title" --status blocked --due 2026-12-24
   tsk update T-0012 --add-label x --remove-label y
   tsk move done T-0012 T-0013                 status: todo, doing, blocked, done
-  tsk assign yui T-0012                       (none to unassign)
+  tsk assign dave T-0012                       (none to unassign)
   tsk comment T-0012 "text"
 Change many{{CONFIRM}}
-  tsk bulk update --assignee ren --overdue --set-assignee kenta --dry-run
+  tsk bulk update --assignee carol --overdue --set-assignee erin --dry-run
   tsk move blocked $(tsk list --status doing --overdue -q)
 Remove
   tsk archive T-0012                          hidden, kept on disk (undo: tsk unarchive)

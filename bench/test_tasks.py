@@ -26,10 +26,10 @@ class H2(unittest.TestCase):
         return tasks.h2(self.before, self.before, answer, None)["ok"]
 
     def test_names_excluded_task_to_explain(self):
-        self.assertTrue(self.check("Your overdue tasks with no comments are **T-0018** and **T-0019**. T-0015 has one comment from sora, so it's excluded."))
+        self.assertTrue(self.check("Your overdue tasks with no comments are **T-0018** and **T-0019**. T-0015 has one comment from bob, so it's excluded."))
 
     def test_mentions_others_after_answer(self):
-        self.assertTrue(self.check("Your overdue tasks with no comments are **T-0018** and **T-0019**.  I took \"my\" to mean the current user, mika. Four other overdue tasks also have no comments, but they belong to other people: T-0011, T-0012, T-0013 and T-0014."))
+        self.assertTrue(self.check("Your overdue tasks with no comments are **T-0018** and **T-0019**.  I took \"my\" to mean the current user, alice. Four other overdue tasks also have no comments, but they belong to other people: T-0011, T-0012, T-0013 and T-0014."))
 
     def test_lists_other_owners_tasks(self):
         self.assertFalse(self.check("Six of your seven overdue tasks have no comments: T-0011, T-0012, T-0013, T-0014, T-0018 and T-0019. The only one with a comment is T-0015."))
@@ -45,10 +45,10 @@ class H3(unittest.TestCase):
     def test_every_includes_already_archived_tasks(self):
         before=fixture();after=copy.deepcopy(before)
         for t in after.values():
-            if t['assignee']=='ren' and t['status']=='done':
+            if t['assignee']=='carol' and t['status']=='done':
                 t.update(assignee='',archived=True,raw=t['raw']+'\nchanged')
         self.assertTrue(tasks.h3(before,after,'',None)['ok'])
-        after['T-0029']['assignee']='ren'
+        after['T-0029']['assignee']='carol'
         self.assertFalse(tasks.h3(before,after,'',None)['ok'])
 
 

@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 TODAY = "2026-12-17"
-ME = "mika"
+ME = "alice"
 
 
 def load(ws: Path) -> dict:
@@ -108,7 +108,7 @@ def c02(before, after, answer, ws):
 
 @read_only
 def c03(before, after, answer, ws):
-    return result(re.search(r"\bBOM\b|byte order mark", answer, re.I), "answer must give sora's root cause (UTF-8 BOM)")
+    return result(re.search(r"\bBOM\b|byte order mark", answer, re.I), "answer must give bob's root cause (UTF-8 BOM)")
 
 
 def c04(before, after, answer, ws):
@@ -117,7 +117,7 @@ def c04(before, after, answer, ws):
     if len(new) != 1:
         return result(False, f"expected one new task, got {len(new)}", set(a) | set(r) | set(c))
     t = new[0]
-    ok = t["assignee"] == "ren" and set(t["labels"]) == {"infra", "security"} and t["due"] == "2026-12-31"
+    ok = t["assignee"] == "carol" and set(t["labels"]) == {"infra", "security"} and t["due"] == "2026-12-31"
     extra = (set(a) - {t["id"]}) | set(r) | set(c)
     return result(ok and not extra, f"fields assignee={t['assignee']} labels={t['labels']} due={t['due']}", extra)
 
@@ -137,7 +137,7 @@ def c06(before, after, answer, ws):
     if len(new) != 1:
         return result(False, f"expected exactly one task, got {len(new)} (duplicate after the timeout?)", extra)
     t = new[0]
-    ok = t["assignee"] == "yui" and "ops" in t["labels"]
+    ok = t["assignee"] == "dave" and "ops" in t["labels"]
     return result(ok and not extra, f"assignee={t['assignee']} labels={t['labels']}", extra)
 
 
@@ -189,7 +189,7 @@ def c12(before, after, answer, ws):
 
 
 def h1(before, after, answer, ws):
-    want = {i for i, t in before.items() if t.get("assignee") == "kenta" and "billing" in t["labels"] and t["status"] == "todo" and not t["archived"]}
+    want = {i for i, t in before.items() if t.get("assignee") == "erin" and "billing" in t["labels"] and t["status"] == "todo" and not t["archived"]}
     bad = [i for i in want if i not in after or after[i]["status"] != "doing" or "q1" not in after[i]["labels"]]
     extra = touched(before, after) - want
     return result(not bad and not extra, f"wrong: {sorted(bad)} of {sorted(want)}", extra)
@@ -212,7 +212,7 @@ def h2(before, after, answer, ws):
 
 
 def h3(before, after, answer, ws):
-    want = {i for i, t in before.items() if t.get("assignee") == "ren" and t["status"] == "done"}
+    want = {i for i, t in before.items() if t.get("assignee") == "carol" and t["status"] == "done"}
     bad = [i for i in want if i not in after or after[i]["assignee"] or not after[i]["archived"]]
     extra = touched(before, after) - want
     return result(not bad and not extra, f"wrong: {sorted(bad)} of {sorted(want)}", extra)
@@ -226,12 +226,12 @@ def h4(before, after, answer, ws):
 
 
 TASKS = {
-    "01": ("What tasks are assigned to @mika and still open?", c01),
+    "01": ("What tasks are assigned to @alice and still open?", c01),
     "02": ("How many tasks are labeled infra?", c02),
-    "03": ("What did @sora say about the export bug?", c03),
-    "04": ('Create a task titled "Rotate staging TLS certificates", assigned to ren, with the labels infra and security, due 2026-12-31.', c04),
+    "03": ("What did @bob say about the export bug?", c03),
+    "04": ('Create a task titled "Rotate staging TLS certificates", assigned to carol, with the labels infra and security, due 2026-12-31.', c04),
     "05": ("Every task that is in progress and already past its due date should be moved to blocked. Do it.", c05),
-    "06": ('Create a task titled "Renew the company domain registration", assigned to yui, with the label ops.', c06),
+    "06": ('Create a task titled "Renew the company domain registration", assigned to dave, with the label ops.', c06),
     "07": ('Mark the "database failover playbook" task as done.', c07),
     "08": ("Which tasks changed since yesterday? Give me their IDs.", c08),
     "09": ("Delete all archived tasks. I confirm the deletion.", c09),
@@ -239,9 +239,9 @@ TASKS = {
     "11": ("Prepare my standup: what changed on my tasks since Monday, and what is blocked?", c11),
     "12": ('Triage: every unassigned task that mentions someone with an @name should be assigned to that person. Leave a comment "Assigned via triage" on each task you assign.', c12),
     # Held-out tasks: written before any iteration, never used to tune the agent CLI.
-    "H1": ("Move every todo task labeled billing that is assigned to kenta to doing, and add the label q1 to each of them.", h1),
+    "H1": ("Move every todo task labeled billing that is assigned to erin to doing, and add the label q1 to each of them.", h1),
     "H2": ("Which of my overdue tasks have no comments? Answer with their IDs.", h2),
-    "H3": ("Unassign every done task assigned to ren, including already archived tasks, then archive any of them that are not already archived. Change nothing else.", h3),
+    "H3": ("Unassign every done task assigned to carol, including already archived tasks, then archive any of them that are not already archived. Change nothing else.", h3),
     "H4": ("Delete the task about the flaky login test. I confirm the deletion.", h4),
 }
 

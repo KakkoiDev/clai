@@ -1,4 +1,4 @@
-// Package testws builds a small workspace for front-end tests: user mika,
+// Package testws builds a small workspace for front-end tests: user alice,
 // clock Thursday 2026-12-17, n tasks titled "Task N" (T-0001 first).
 package testws
 
@@ -17,13 +17,13 @@ func New(t *testing.T, n int) string {
 	if err := os.MkdirAll(filepath.Join(dir, core.DirName, "tasks"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(dir, core.DirName, "config"), []byte("user: mika\nclock: 2026-12-17T10:00:00Z\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, core.DirName, "config"), []byte("user: alice\nclock: 2026-12-17T10:00:00Z\n"), 0o644)
 	st, err := core.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 1; i <= n; i++ {
-		if _, _, err := st.Create(core.CreateSpec{Title: fmt.Sprintf("Task %d", i), Assignee: "sora"}, false); err != nil {
+		if _, _, err := st.Create(core.CreateSpec{Title: fmt.Sprintf("Task %d", i), Assignee: "bob"}, false); err != nil {
 			t.Fatal(err)
 		}
 	}

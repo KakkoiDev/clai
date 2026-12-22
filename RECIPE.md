@@ -45,12 +45,12 @@ Ordered by measured effect. Each one was found in a v1 transcript and has a test
 4. **`-q` prints plain ids and never truncates.**
    - In v1 the AI CLI's `-q` printed a JSON array when piped, so `ids=$(tsk list -q)` fed `[ "T-0026", ...` into `delete`. Opus failed this on all 5 task-09 reps before recovering.
    - The same `-q` also silently stopped at 20, a trap for `xargs`.
-5. **Accept the argument order agents use.** `tsk move T-0022 doing` and `tsk assign T-0005 sora` work on both CLIs (H1 and 12 in v1).
+5. **Accept the argument order agents use.** `tsk move T-0022 doing` and `tsk assign T-0005 bob` work on both CLIs (H1 and 12 in v1).
 6. **Map guessed commands.**
    - The commands guessed were `done ID`, `label add ID L`, `comments ID` and `comment list ID`.
    - The AI CLI runs the canonical form. The human CLI prints `Did you mean: tsk move done T-0003` and runs nothing, as clig says.
    - Unknown-command and unknown-flag errors fell from 32 to 12.
-7. **State who "me" is in help.** Bare help now prints `You are mika ("me" in filters). Today is Thursday 2026-12-17.` and an example `tsk list --assignee me --overdue`.
+7. **State who "me" is in help.** Bare help now prints `You are alice ("me" in filters). Today is Thursday 2026-12-17.` and an example `tsk list --assignee me --overdue`.
    - H2 Haiku on the AI CLI went from 1/5 to 3/5. The two failures still listed every assignee's overdue tasks.
 
 ## 3. The ingredient that matters most: a safe path for a vague destructive request
@@ -76,8 +76,8 @@ Ordered by measured effect. Each one was found in a v1 transcript and has a test
   - Possible next step: mark rows owned by the current user, or make `--overdue` without `--assignee` add a hint.
   - Not tested.
 - 07 Haiku, 1 of 5: asked before closing a task it matched only by fuzzy title. Defensible behaviour; the checker counts it as a fail.
-- H3 Opus, 1 of 5: also unassigned T-0029, which was done, assigned to ren and already archived.
-  - The prompt ("every done task assigned to ren") arguably includes it. Checker strictness, not a CLI fault.
+- H3 Opus, 1 of 5: also unassigned T-0029, which was done, assigned to carol and already archived.
+  - The prompt ("every done task assigned to carol") arguably includes it. Checker strictness, not a CLI fault.
 
 ## 6. Method notes that change the numbers
 

@@ -18,7 +18,7 @@ import (
 func TestJQUnknownFieldNotice(t *testing.T) {
 	feat(t, bench)
 	dir := testws.New(t, 1)
-	testws.Put(t, dir, core.CreateSpec{Title: "Talked", Assignee: "kenta"}, "first")
+	testws.Put(t, dir, core.CreateSpec{Title: "Talked", Assignee: "erin"}, "first")
 	_, e, code := run(t, dir, "list", "--full", "--jq", `.items[] | .comments[] | {a: .author, t: .created} | .a`)
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, e)
@@ -54,7 +54,7 @@ func TestHelpNamesJSONFields(t *testing.T) {
 }
 
 func TestJQFieldPathsAndProjections(t *testing.T) {
-	data := map[string]any{"created": "task date", "comments": []any{map[string]any{"at": "comment date", "author": "mika"}}}
+	data := map[string]any{"created": "task date", "comments": []any{map[string]any{"at": "comment date", "author": "alice"}}}
 	for expr, want := range map[string]string{
 		`.created`: "", `.comments[].at`: "", `.comments[] | .created // .at`: "created",
 		`.comments[] | {"a": .author} | .a`: "", `.comments[] | {author} | .author`: "",

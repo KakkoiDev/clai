@@ -11,7 +11,7 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
-FIELDS = ('task', 'model', 'rep', 'ok', 'reason', 'timed_out', 'wall_s', 'tool_calls', 'failed_calls', 'turns',
+FIELDS = ('task', 'model', 'rep', 'ok', 'timed_out', 'wall_s', 'tool_calls', 'failed_calls', 'turns',
           'context_tokens', 'output_tokens', 'cost_usd')
 BLOCK = re.compile(r'/Users/|/home/|/private/|/tmp/|meetsmore|firstmate|treehouse|sk-ant-|ghp_|github_pat_|xox[bp]-', re.I)
 
@@ -36,7 +36,7 @@ def build(sources, tasks, prompts):
     benches = []
     for src in sources:
         rows = []
-        for line in (ROOT / src['file']).read_text().splitlines():
+        for line in ''.join((ROOT / f).read_text() for f in src['files']).splitlines():
             r = json.loads(line)
             if r.get('harness_error'):
                 continue
@@ -44,13 +44,14 @@ def build(sources, tasks, prompts):
             row['cli'] = arm(r)
             row['level'] = level(r['task'])
             rows.append(row)
-        benches.append({k: src[k] for k in ('id', 'title', 'about')} | {'rows': rows})
+        benches.append({k: src[k] for k in ('id', 'title', 'about')} |
+                       {'prompts': src.get('prompts', {}), 'rows': rows})
     out = {'benches': benches, 'levels': tasks['levels'], 'tasks': {}}
     for b in benches:
         for r in b['rows']:
             t = r['task']
             if t not in out['tasks']:
-                out['tasks'][t] = {'prompt': prompts[t], 'judged': info(t, tasks['tasks'])['judged']}
+                out['tasks'][t] = {'prompt': prompts[t], **info(t, tasks['tasks'])}
     return out
 
 

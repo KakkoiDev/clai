@@ -22,7 +22,7 @@ func testConcurrentInit(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := 0; i < writers; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); <-start; _, err := Init(dir, "mika"); results <- err }()
+		go func() { defer wg.Done(); <-start; _, err := Init(dir, "alice"); results <- err }()
 	}
 	close(start)
 	wg.Wait()

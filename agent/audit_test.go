@@ -99,7 +99,7 @@ func TestBulkValidatesChangesBeforeEmptySelectionAndDryRun(t *testing.T) {
 
 func TestTriageNamesSelectedAssignee(t *testing.T) {
 	dir := testws.New(t, 1)
-	for _, user := range []string{"sora", "@sora", "me"} {
+	for _, user := range []string{"bob", "@bob", "me"} {
 		out, errw, code := run(t, dir, "triage", "--assignee", user)
 		var data struct {
 			User string `json:"user"`
@@ -108,9 +108,9 @@ func TestTriageNamesSelectedAssignee(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &data); err != nil || code != 0 {
 			t.Fatalf("triage: %d %s %v", code, errw, err)
 		}
-		want := "sora"
+		want := "bob"
 		if user == "me" {
-			want = "mika"
+			want = "alice"
 		}
 		if data.User != want {
 			t.Errorf("triage selected %s but labels tasks as %s", user, data.User)

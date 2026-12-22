@@ -8,7 +8,7 @@ import (
 	"github.com/KakkoiDev/clai/core"
 )
 
-// As runs fn with the workspace's current user set to user, then restores mika.
+// As runs fn with the workspace's current user set to user, then restores alice.
 func As(t *testing.T, dir, user string, fn func()) {
 	t.Helper()
 	cfg := filepath.Join(dir, core.DirName, "config")
@@ -18,7 +18,7 @@ func As(t *testing.T, dir, user string, fn func()) {
 		}
 	}
 	set(user)
-	defer set("mika")
+	defer set("alice")
 	fn()
 }
 
