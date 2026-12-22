@@ -1,6 +1,6 @@
 # Philosophies
 
-The benchmark builds the human front-end and the AI front-end over the same core. The final AI binary uses `FEATURES=me,onearg,manyc`, as did the preceding smoke and rerun. Optional features excluded from that build are not claimed here. Rows marked v6 describe the next build, `FEATURES=me,onearg,manyc,topics,outfile`, which has no benchmark result yet.
+The benchmark builds the human front-end and the AI front-end over the same core. The final AI binary uses `FEATURES=me,onearg,manyc`, as did the preceding smoke and rerun. Optional features excluded from that build are not claimed here. Rows marked v6 describe the next build, `FEATURES=me,onearg,manyc,topics,outfile`, measured in the "Final, AI CLI with help by topic and a skill" bench on the [results page](https://kakkoidev.github.io/clai/).
 
 | Rule | Human CLI | AI CLI |
 |---|---|---|
