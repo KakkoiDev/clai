@@ -14,7 +14,8 @@ The same task-board CLI built twice, once for humans (clig.dev) and once for AI 
 |---|---|
 | `core/` | All business logic: Markdown task files, queries, mutations, error kinds, the injected fault. |
 | `human/` | Front-end per [clig.dev](https://clig.dev): text first, `--json` opt-in, exit codes 0/1/2, prompts only on a TTY, `--force` off a TTY, "did you mean" suggestions only. |
-| `agent/` | Front-end per LangChain's [Building a CLI for coding agents](https://www.langchain.com/blog/building-a-cli-for-coding-agents): JSON when piped, `--jq`, typed exit codes, errors that name the fix, hidden aliases, `--if-not-exists`, `--yes`, cursor pagination with a stderr notice, composite commands (`triage`, `standup`, `cleanup`, `bulk`), `docs agents`, `raw`. |
+| `agent/` | Front-end per LangChain's [Building a CLI for coding agents](https://www.langchain.com/blog/building-a-cli-for-coding-agents): JSON when piped, `--jq`, typed exit codes, errors that name the fix, hidden aliases, `--if-not-exists`, `--yes`, cursor pagination with a stderr notice, composite commands (`triage`, `standup`, `cleanup`, `bulk`), `docs agents` (whole, `--index`, or one topic), `-o FILE` on read commands, `raw`. |
+| `plugin/` | A Claude Code plugin with one skill, `tsk`, for the agent front-end. Load it for one session with `claude --plugin-dir plugin`. |
 | `internal/spec/` | The one command table both front-ends expose: same canonical command and flag names. Aliases and agent-only commands are marked there and enabled only in `agent/`. |
 | `cmd/tsk-seed/` | Writes the deterministic bench workspace: 140 tasks, an activity log, a frozen clock (Thursday 2026-12-17, user `mika`). |
 | `bench/` | `tasks.py` (prompts and file-reading checkers), `run.py` (runner), `report.py` (summary). |
