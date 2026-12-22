@@ -35,7 +35,7 @@ func TestWritesReuseTheLoadWhenNoOtherWriterWrote(t *testing.T) {
 		if _, err := s.Update(id, Patch{Assignee: &user}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Comment(id, "handover"); err != nil {
+		if _, _, err := s.Comment(id, "handover", false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,10 +79,10 @@ func TestWriteAfterAFailedWriteByAnotherWriterSeesItsSavedChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s2.Comment("T-0001", "saved, then timed out"); AsError(err) == nil || AsError(err).Kind != KindTimeout {
+	if _, _, err := s2.Comment("T-0001", "saved, then timed out", false); AsError(err) == nil || AsError(err).Kind != KindTimeout {
 		t.Fatalf("want the injected timeout, got %v", err)
 	}
-	got, err := s1.Comment("T-0001", "second")
+	got, _, err := s1.Comment("T-0001", "second", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestOpenThenWriteByIDReadsNoOtherTaskFile(t *testing.T) {
 	if _, err := s2.Update("T-0002", Patch{Assignee: &user}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s2.Comment("T-0003", "handover"); err != nil {
+	if _, _, err := s2.Comment("T-0003", "handover", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s2.Get("T-0001"); err != nil || got.Title != "Task 1" {

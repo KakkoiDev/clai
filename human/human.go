@@ -460,9 +460,15 @@ func (a *app) comment() int {
 		}
 		text = v
 	}
-	t, err := a.st.Comment(a.p.Pos[0], text)
+	t, added, err := a.st.Comment(a.p.Pos[0], text, a.p.Bools["allow-duplicate"])
 	if err != nil {
 		return a.fail(err)
+	}
+	if !added {
+		fmt.Fprintf(a.errw, "You just posted this comment on %s. Nothing was added. Use --allow-duplicate to post it again.\n", t.ID)
+		if !a.p.Bools["json"] {
+			return exitOK
+		}
 	}
 	if a.p.Bools["json"] {
 		return a.json(t)

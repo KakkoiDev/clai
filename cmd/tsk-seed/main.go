@@ -169,7 +169,7 @@ func build() ([]core.Task, []ev) {
 		if created.After(day(7, 18)) {
 			created = day(7, 18)
 		}
-		t := core.Task{ID: id, Title: p.title, Status: p.status, Assignee: p.assignee, Labels: p.labels, Due: p.due,
+		t := core.Task{ID: id, Title: p.title, Status: p.status, Assignee: p.assignee, Labels: p.labels, Due: core.Date(p.due),
 			Body: p.body, Archived: p.archived, Comments: p.comments, Created: created, Updated: created}
 		if t.Labels == nil {
 			t.Labels = []string{}

@@ -16,7 +16,7 @@ func TestBodySurvivesReloadAndMutation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := reopen(t, s).Comment(a.ID, "Real comment"); err != nil {
+			if _, _, err := reopen(t, s).Comment(a.ID, "Real comment", false); err != nil {
 				t.Fatal(err)
 			}
 			got, err := reopen(t, s).Get(a.ID)
@@ -65,7 +65,7 @@ func TestIndependentWritersPreserveChanges(t *testing.T) {
 	s := ws(t, "")
 	a, _, _ := s.Create(CreateSpec{Title: "Shared"}, false)
 	other := reopen(t, s)
-	if _, err := s.Comment(a.ID, "First comment"); err != nil {
+	if _, _, err := s.Comment(a.ID, "First comment", false); err != nil {
 		t.Fatal(err)
 	}
 	status := "doing"
@@ -75,7 +75,7 @@ func TestIndependentWritersPreserveChanges(t *testing.T) {
 	if got, _ := reopen(t, s).Get(a.ID); len(got.Comments) != 1 || got.Status != "doing" {
 		t.Fatalf("update lost another writer's comment: %+v", got)
 	}
-	if _, err := s.Comment(a.ID, "Second comment"); err != nil {
+	if _, _, err := s.Comment(a.ID, "Second comment", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := reopen(t, s).Get(a.ID); len(got.Comments) != 2 || got.Status != "doing" {
@@ -90,7 +90,7 @@ func TestStaleWriterCannotResurrectDeletedTask(t *testing.T) {
 	if _, err := s.Delete(a.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := other.Comment(a.ID, "Resurrected"); err == nil || AsError(err).Kind != KindNotFound {
+	if _, _, err := other.Comment(a.ID, "Resurrected", false); err == nil || AsError(err).Kind != KindNotFound {
 		t.Fatalf("stale comment recreated deleted task: %v", err)
 	}
 }
@@ -139,10 +139,10 @@ func TestDeletedIDsAreNotReused(t *testing.T) {
 func TestLongActivityDoesNotHideLaterChanges(t *testing.T) {
 	s := ws(t, "")
 	a, _, _ := s.Create(CreateSpec{Title: "Long activity"}, false)
-	if _, err := s.Comment(a.ID, strings.Repeat("日", 30000)); err != nil {
+	if _, _, err := s.Comment(a.ID, strings.Repeat("日", 30000), false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Comment(a.ID, "Last event"); err != nil {
+	if _, _, err := s.Comment(a.ID, "Last event", false); err != nil {
 		t.Fatal(err)
 	}
 	evs, err := s.Events()

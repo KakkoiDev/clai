@@ -24,7 +24,7 @@ type Command struct {
 }
 
 var (
-	fStatus   = args.Flag{Name: "status", Multi: true, Aliases: []string{"state", "statuses"}, Value: "STATUS", Help: "todo, doing, blocked or done (repeatable)"}
+	fStatus   = args.Flag{Name: "status", Multi: true, Aliases: []string{"state", "statuses"}, Value: "STATUS", Help: "todo, doing, blocked, done, or open for all but done (repeatable)"}
 	fAssignee = args.Flag{Name: "assignee", Aliases: []string{"owner", "user", "assigned-to", "assigned", "who", "person"}, Value: "USER", Help: "a user name, me, or none"}
 	fLabel    = args.Flag{Name: "label", Aliases: []string{"tag", "labels", "tags"}, Value: "LABEL", Help: "has this label"}
 	fText     = args.Flag{Name: "text", Aliases: []string{"query", "q", "grep", "search", "contains", "match"}, Value: "TEXT", Help: "title, body or comments contain TEXT"}
@@ -45,6 +45,7 @@ var (
 	fAddLabel = args.Flag{Name: "add-label", Multi: true, Aliases: []string{"add-tag", "label", "tag"}, Value: "LABEL", Help: "add a label (repeatable)"}
 	fRmLabel  = args.Flag{Name: "remove-label", Multi: true, Aliases: []string{"remove-tag", "rm-label", "delete-label", "untag"}, Value: "LABEL", Help: "remove a label (repeatable)"}
 	fMessage  = args.Flag{Name: "message", Short: "m", Aliases: []string{"text", "body", "comment"}, Value: "TEXT", Help: "comment text"}
+	fAllowDup = args.Flag{Name: "allow-duplicate", Bool: true, Aliases: []string{"again", "allow-duplicates"}, Help: "add the comment even if you posted the same text in the last 10 minutes"}
 	fID       = args.Flag{Name: "id", Value: "ID", Help: "only this task"}
 	fActor    = args.Flag{Name: "actor", Aliases: []string{"by", "changed-by", "author"}, Value: "USER", Help: "only changes made by USER (me for yours)"}
 )
@@ -72,7 +73,7 @@ var Commands = []Command{
 	{Name: "assign", Aliases: []string{"reassign"}, Args: "USER ID...", Summary: "Assign tasks to a user (none to unassign)",
 		Examples: []string{"tsk assign bob T-0012 T-0013", "tsk assign none T-0012"}},
 	{Name: "comment", Aliases: []string{"note", "reply"}, Args: "ID [TEXT]", Summary: "Add a comment to a task",
-		Flags: []args.Flag{fMessage}, Examples: []string{`tsk comment T-0012 "Fixed in the next release"`}},
+		Flags: []args.Flag{fMessage, fAllowDup}, Examples: []string{`tsk comment T-0012 "Fixed in the next release"`}},
 	{Name: "archive", Args: "ID...", Summary: "Archive tasks (hidden from list, kept on disk)",
 		Examples: []string{"tsk archive T-0012"}},
 	{Name: "unarchive", Aliases: []string{"restore"}, Args: "ID...", Summary: "Restore archived tasks",

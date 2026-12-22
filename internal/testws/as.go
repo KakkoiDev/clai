@@ -34,7 +34,7 @@ func Put(t *testing.T, dir string, spec core.CreateSpec, comments ...string) cor
 		t.Fatal(err)
 	}
 	for _, c := range comments {
-		if tk, err = st.Comment(tk.ID, c); err != nil {
+		if tk, _, err = st.Comment(tk.ID, c, true); err != nil {
 			t.Fatal(err)
 		}
 	}

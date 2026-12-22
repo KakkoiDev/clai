@@ -31,13 +31,19 @@ func (s *Store) resolveUser(u string) string {
 }
 
 func (s *Store) validateFilter(f *Filter) error {
-	for i, st := range f.Status {
+	var want []string
+	for _, st := range f.Status {
 		st = strings.ToLower(strings.TrimSpace(st))
-		f.Status[i] = st
-		if !ValidStatus(st) {
-			return Errf(KindBadInput, "invalid status %q: valid statuses are %s", st, strings.Join(Statuses, ", "))
+		if st == "open" {
+			want = append(want, "todo", "doing", "blocked")
+			continue
 		}
+		if !ValidStatus(st) {
+			return Errf(KindBadInput, "invalid status %q: valid statuses are %s, or open for all but done", st, strings.Join(Statuses, ", "))
+		}
+		want = append(want, st)
 	}
+	f.Status = want
 	switch f.Archived {
 	case "", "exclude", "include", "only":
 	default:
@@ -106,7 +112,7 @@ func (s *Store) Query(f Filter) ([]Task, error) {
 		if f.Overdue && !t.Overdue(now) {
 			continue
 		}
-		if f.DueBefore != "" && (t.Due == "" || t.Due >= f.DueBefore) {
+		if f.DueBefore != "" && (t.Due == "" || string(t.Due) >= f.DueBefore) {
 			continue
 		}
 		if changed != nil && !changed[t.ID] {

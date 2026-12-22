@@ -27,6 +27,8 @@ every flag of one command.
 - `tsk list` stops at 20 tasks. The first line has `total` and `returned`. Take
   counts from `total`; add `--all` to get every task.
 - List items have no body or comments. Use `tsk show ID`, or `--full` on a list.
+- `--status open` is todo, doing and blocked. A task without a due date has
+  `"due":null`.
 - For ids to pass to another command, use `tsk list --overdue -q`. It is never cut.
 - Filter with `--jq EXPR` instead of reading a large result. To keep one for
   later steps, write it to a file with `-o FILE`.
@@ -44,4 +46,5 @@ every flag of one command.
   exact tasks. Archiving can be undone with `tsk unarchive ID`.
 - After a timeout, read the task before retrying: the write may have been saved.
   Retry a create with `--if-not-exists`.
+- A comment you repeat within 10 minutes is not added twice, so a retry is safe.
 - Errors carry `fix` commands. Run the one that fits the request.

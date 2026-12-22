@@ -62,7 +62,7 @@ var globalFlags = []args.Flag{
 	{Name: "help", Short: "h", Bool: true, Help: "show help"},
 }
 
-// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, onearg, manyc, manyu, topics, outfile, or all.
+// Features lists the v3 changes compiled in: guide, end, dryrun, confirm, me, hint, manyc, manyu, topics, outfile, or all.
 // Set per binary with -ldflags "-X github.com/KakkoiDev/clai/agent.Features=guide".
 var Features = "all"
 
@@ -541,6 +541,9 @@ func unknownFields(expr string, data any) (unknown, known []string) {
 // fields on the first line followed by its items one per line, so that
 // `head` and `grep` keep whole records and the total.
 func lines(v any) ([]byte, bool) {
+	if v == nil {
+		return nil, false
+	}
 	var hdr, tail []byte
 	var items any = v
 	if pg, ok := v.(listPage); ok {
@@ -632,13 +635,13 @@ func (a *app) notice(v map[string]any) {
 
 // lean is the default list shape: no body, no comments.
 type lean struct {
-	ID       string   `json:"id"`
-	Title    string   `json:"title"`
-	Status   string   `json:"status"`
-	Assignee string   `json:"assignee"`
-	Labels   []string `json:"labels"`
-	Due      string   `json:"due"`
-	Archived bool     `json:"archived,omitempty"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	Status   string    `json:"status"`
+	Assignee string    `json:"assignee"`
+	Labels   []string  `json:"labels"`
+	Due      core.Date `json:"due"`
+	Archived bool      `json:"archived,omitempty"`
 }
 
 func toLean(t core.Task) lean {
@@ -836,9 +839,6 @@ func (a *app) update() int {
 // value comes first; the agent front-end also accepts it after the ids when
 // the first argument is an id.
 func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int {
-	if code, stop := a.refuseJoined(); stop {
-		return code
-	}
 	pos := spec.SplitIDs(a.p.Pos)
 	v := ""
 	if value != "" {
@@ -876,23 +876,6 @@ func (a *app) multi(value string, fn func(id, v string) (core.Task, error)) int 
 	return a.emit(leans(done))
 }
 
-// refuseJoined stops a write whose argument holds several space-separated ids ("T-2 T-1"): a shell that did not
-// split a variable. Newline-separated ids (from tsk list -q) are left to SplitIDs.
-func (a *app) refuseJoined() (int, bool) {
-	if !on("onearg") {
-		return 0, false
-	}
-	for _, arg := range a.p.Pos {
-		if strings.Contains(arg, "\n") || len(spec.SplitIDs([]string{arg})) < 2 {
-			continue
-		}
-		return a.errOut(core.KindBadInput,
-			fmt.Sprintf("argument %q holds %d task ids in one word; your shell did not split it. Nothing was changed. Pass each id as its own argument", arg, len(strings.Fields(arg))),
-			[]string{"tsk " + a.cmd.Name + " " + strings.Join(spec.SplitIDs(a.p.Pos), " ")}, nil, nil, nil), true
-	}
-	return 0, false
-}
-
 // confirmFirst stops a write that would touch several tasks until --yes, echoing the tasks it matched.
 func (a *app) confirmFirst(ts []core.Task) (int, bool) {
 	if !on("confirm") || len(ts) < 2 || a.p.Bools["yes"] || a.st.DryRun {
@@ -917,7 +900,7 @@ func (a *app) comment() int {
 	}
 	text := a.p.Str("message")
 	if on("manyc") && text != "" {
-		return a.multi("", func(id, _ string) (core.Task, error) { return a.st.Comment(id, text) })
+		return a.multi("", func(id, _ string) (core.Task, error) { return a.addComment(id, text) })
 	}
 	if text == "" {
 		text = strings.Join(a.p.Pos[1:], " ")
@@ -925,11 +908,19 @@ func (a *app) comment() int {
 	if text == "" {
 		return a.missing("comment text", `tsk comment T-0012 "text"`)
 	}
-	t, err := a.st.Comment(a.p.Pos[0], text)
+	t, err := a.addComment(a.p.Pos[0], text)
 	if err != nil {
 		return a.fail(err)
 	}
 	return a.emit(t)
+}
+
+func (a *app) addComment(id, text string) (core.Task, error) {
+	t, added, err := a.st.Comment(id, text, a.p.Bools["allow-duplicate"])
+	if err == nil && !added {
+		a.notice(map[string]any{"existing": true, "id": t.ID, "message": "you just posted this comment; nothing was added. To post it again, add --allow-duplicate"})
+	}
+	return t, err
 }
 
 func (a *app) delete(refs []string) int {
