@@ -36,6 +36,10 @@ nav { display: flex; gap: 1rem; margin: .5rem 0; }
 .scroll { overflow-x: auto; }
 .frac { color: var(--muted); }
 #article { max-width: 44rem; }
+#article h2 { margin-top: 2.2rem; }
+#article .short { background: #f7f7f7; border-radius: 6px; padding: .75rem 1rem; }
+#article pre { background: #f3f3f3; border-radius: 6px; padding: .6rem .8rem; overflow-x: auto; font-size: 13px; }
+#article pre code { background: none; padding: 0; }
 tr.run pre { background: #f3f3f3; margin: 0 0 .5rem; padding: .4rem .6rem; max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 tr.run pre.cmd { background: #222; color: #eee; margin-bottom: 0; }
 tr.run pre.failed { border-left: 3px solid var(--bad); }

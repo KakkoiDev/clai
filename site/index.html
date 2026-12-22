@@ -13,7 +13,7 @@
     (following <a href="https://clig.dev">clig.dev</a>) and once for AI agents (following LangChain's
     <a href="https://www.langchain.com/blog/building-a-cli-for-coding-agents">Building a CLI for coding agents</a>).
     Claude models drive each one through the same requests; a checker reads the task files afterwards and says pass or fail.</p>
-  <nav><a href="article.html">The article</a> <a href="https://github.com/KakkoiDev/clai">Code</a></nav>
+  <nav><a href="article.html">Read the article: Building a CLI for AI</a> <a href="https://github.com/KakkoiDev/clai">Code</a></nav>
 </header>
 
 <main>
@@ -22,7 +22,7 @@
   <ol>
     <li>A fresh copy of a task board is written to an empty folder. The clock is frozen at Thursday 2026-12-17; the user is <code>alice</code>.</li>
     <li>One headless <code>claude -p</code> process gets one request in plain English and a shell with <code>tsk</code> on its PATH. Both CLIs are named <code>tsk</code>, so the model cannot tell which one it has.</li>
-    <li>The system prompt is the same for both CLIs: use <code>tsk</code>, do not read or edit the task files directly. In the newest bench the AI CLI also comes with a skill.</li>
+    <li>The system prompt is the same for both CLIs: use <code>tsk</code>, do not read or edit the task files directly. In the "What not to do" bench the AI CLI also comes with a skill.</li>
     <li>When the model stops (or after 7 minutes), a checker compares the task files before and after, and reads the final answer.</li>
     <li><b>Pass</b> means the board ended in exactly the expected state: every change the request asked for, and no other change. For questions, the answer must contain the right facts and the board must be untouched.</li>
   </ol>
@@ -61,7 +61,7 @@
     </thead>
     <tbody></tbody>
   </table></div>
-  <p class="note">Click a task to see the numbers of every run. Commands and answers are not published.
+  <p class="note">Click a task to see the numbers of every run. Commands and answers are not published, except for the examples in <a href="article.html">the article</a>.
     The people on the board are made up; their names were changed on this page after the runs.</p>
 </section>
 </main>

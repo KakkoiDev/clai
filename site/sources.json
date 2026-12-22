@@ -1,21 +1,21 @@
 [
  {
-  "id": "final2",
-  "files": [
-   "results/final-human.jsonl",
-   "results/final-ai-skill.jsonl"
-  ],
-  "title": "Final, AI CLI with help by topic and a skill (Haiku, Sonnet, 10 runs per task)",
-  "about": "94 tasks, Haiku 5.5 and Sonnet 5.5, 10 runs per task, model and CLI. The AI CLI here has help by topic, output to a file and a skill that tells the model how to use it. Passed: AI CLI 1,777 of 1,854 (95.8%), human CLI 1,790 of 1,877 (95.4%). That gap can be chance (paired by task, p = 0.81). The AI CLI used 31% more tokens on average. This version did worse than the one without a skill (p = 0.008). The human CLI runs are the same ones as in the next bench of the list, made earlier the same day. 29 runs are left out because a permission check of the client interrupted them."
- },
- {
   "id": "final1",
   "files": [
    "results/final-human.jsonl",
    "results/final-ai.jsonl"
   ],
-  "title": "Final, AI CLI without a skill (Haiku, Sonnet, 10 runs per task)",
-  "about": "94 tasks, Haiku 5.5 and Sonnet 5.5, 10 runs per task, model and CLI. The AI CLI here prints JSON and has no skill. Passed: AI CLI 1,835 of 1,878 (97.7%), human CLI 1,790 of 1,877 (95.4%). That gap can still be chance (paired by task, p = 0.06), and one task, \"Clean up the old tasks\", makes 43% of it. The AI CLI used 19% more tokens on average. 5 runs are left out because a permission check of the client interrupted them twice."
+  "title": "Final: the best AI CLI against the human CLI (Haiku, Sonnet, 10 runs per task)",
+  "about": "94 tasks, Haiku 5.5 and Sonnet 5.5, 10 runs per task, model and CLI. The AI CLI prints JSON and has no skill. Passed: AI CLI 1,822 of 1,860 (98.0%), human CLI 1,780 of 1,861 (95.6%). On these 94 tasks the gap is real (p < 0.001, runs compared within a task). It may not hold for other tasks, because a few tasks make most of it (p = 0.054, tasks compared). The AI CLI used 20% more tokens on average. Both CLIs had a bug: JSON output showed a missing due date as empty text instead of null. It is fixed. Every run whose commands could be misled by it is left out, passed or failed, by one rule for both CLIs: 18 AI CLI runs and 16 human CLI runs. 5 more runs are left out because a permission check of the client interrupted them twice."
+ },
+ {
+  "id": "final2",
+  "files": [
+   "results/final-human.jsonl",
+   "results/final-ai-skill.jsonl"
+  ],
+  "title": "What not to do: the same AI CLI plus a skill and help by topic (Haiku, Sonnet, 10 runs per task)",
+  "about": "94 tasks, Haiku 5.5 and Sonnet 5.5, 10 runs per task, model and CLI. This second version of the AI CLI got help by topic, output to a file and a skill that tells the model how to use it. It did worse than the version without them: 96.8% against 98.0% (p = 0.014 on these tasks, p = 0.055 across tasks). Passed: AI CLI 1,765 of 1,824 (96.8%), human CLI 1,780 of 1,861 (95.6%). The AI CLI used 34% more tokens on average. The human CLI runs are the same as in the first bench of the list. Both CLIs had a bug: JSON output showed a missing due date as empty text instead of null. It is fixed. Every run whose commands could be misled by it is left out, passed or failed, by one rule for both CLIs: 30 AI CLI runs and 16 human CLI runs. 29 more runs are left out because a permission check of the client interrupted them."
  },
  {
   "id": "rerun",

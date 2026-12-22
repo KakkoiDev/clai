@@ -3,16 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A CLI for humans vs a CLI for AI agents: the article</title>
+<title>Building a CLI for AI</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>A CLI for humans vs a CLI for AI agents</h1>
-  <nav><a href="index.html">Results</a> <a href="https://github.com/KakkoiDev/clai">Code</a></nav>
+  <h1>Building a CLI for AI</h1>
+  <nav><a href="index.html">All results</a> <a href="https://github.com/KakkoiDev/clai">Code</a></nav>
 </header>
 <main id="article">
-  <p>The article is not published yet. Until then, <a href="index.html">the results</a> show every task, every run and how each one was judged.</p>
+<p class="lede">A CLI for AI agents: consistently ahead, at the cost of more tokens</p>
+<p class="short"><b>The short answer:</b> my best AI CLI was consistently ahead of the human one, with both models I tested: 98.0% of runs passed, against 95.6%. The cost is about 20% more tokens. It also helped the smaller model more. The most important lesson is to change one thing at a time and bench it. This is an ongoing experiment, and I will post updates on <a href="https://github.com/KakkoiDev/clai">the repo</a>.</p>
+<h2>The question</h2>
+<p>Do AI agents benefit from a CLI designed specifically for them, compared with a well-designed human CLI? I expected a clear yes. I was surprised by how close it is.</p>
+<h2>What I built</h2>
+<p><code>tsk</code> is a terminal task board. I used AI to build two interfaces over the same code (<a href="https://github.com/KakkoiDev/clai">see it on GitHub</a>):</p>
+<ul>
+<li><b>Human CLI:</b> follows <a href="https://clig.dev">clig.dev</a>.</li>
+<li><b>AI CLI:</b> follows <a href="https://www.langchain.com/blog/building-a-cli-for-coding-agents">LangChain's Building a CLI for coding agents</a>.</li>
+</ul>
+<h2>What they look like</h2>
+<p>The human CLI provides examples, tables and plain-language errors. The AI CLI uses JSON and adds higher-level commands such as <code>triage</code> and <code>cleanup</code>.</p>
+<h3>The help menu (shortened)</h3>
+<p><b>Human CLI</b></p>
+<pre><code>$ tsk --help
+tsk - a task board kept as Markdown files
+You are alice ("me" in filters). Today is Thursday 2026-12-17.
+
+Examples:
+  tsk list --assignee me            your tasks
+  tsk list --assignee me --overdue  your overdue tasks
+  ...
+Commands:
+  list       List tasks, filtered
+  show       Show one task with its comments
+  search     Find tasks by words in title, body or comments
+  ...
+Run 'tsk help COMMAND' for a command's flags. Add --json to any command for JSON output.</code></pre>
+<p><b>AI CLI</b></p>
+<pre><code>$ tsk --help
+tsk - a task board kept as Markdown files. Output is JSON when piped.
+You are alice ("me" in filters). Today is Thursday 2026-12-17.
+
+Examples:
+  tsk list --assignee me            your tasks
+  tsk list --assignee me --overdue  your overdue tasks
+  ...
+Commands:
+  list       List tasks, filtered
+  show       Show one task with its comments
+  search     Find tasks by words in title, body or comments
+  ...
+  triage     My open tasks, overdue tasks, and unassigned tasks that mention someone, with fix commands
+  standup    What changed on a user's tasks since DATE, and what is blocked
+  cleanup    Find archived and old done tasks; delete them with --yes
+  bulk       Update every task matching filters: --set-status, --set-assignee, --add-label
+  docs       Print the full command reference for agents
+  ...
+Run 'tsk help COMMAND' for flags, or 'tsk docs agents' for the full reference.
+Exit codes: 0 ok, 1 bad input, 3 not found, 4 conflict, 5 timeout, 6 unavailable.</code></pre>
+<h3>A normal command</h3>
+<p><b>Human CLI</b></p>
+<pre><code>$ tsk list --assignee me --overdue
+ID      STATUS  ASSIGNEE  DUE          LABELS  TITLE
+T-0015  doing   alice     2026-12-11!  api     Add retries to the webhook sender
+T-0018  todo    alice     2026-12-09!  ops     Write the Q1 hiring plan
+T-0019  todo    alice     2026-12-14!  ops     Renew the analytics vendor contract</code></pre>
+<p><b>AI CLI</b></p>
+<pre><code>$ tsk list --assignee me --overdue
+{"you":"alice","today":"2026-12-17 Thursday","total":3,"returned":3,"items":[
+{"id":"T-0015","title":"Add retries to the webhook sender","status":"doing","assignee":"alice","labels":["api"],"due":"2026-12-11"},
+{"id":"T-0018","title":"Write the Q1 hiring plan","status":"todo","assignee":"alice","labels":["ops"],"due":"2026-12-09"},
+{"id":"T-0019","title":"Renew the analytics vendor contract","status":"todo","assignee":"alice","labels":["ops"],"due":"2026-12-14"}
+]}</code></pre>
+<h3>A wrong value</h3>
+<p><b>Human CLI</b></p>
+<pre><code>$ tsk update T-0018 --status finished
+Error: invalid status "finished": valid statuses are todo, doing, blocked, done.</code></pre>
+<p><b>AI CLI</b></p>
+<pre><code>$ tsk update T-0018 --status finished
+{"error":{"kind":"bad_input","message":"invalid status \"finished\": valid statuses are todo, doing, blocked, done"}}</code></pre>
+<h3>A task that does not exist</h3>
+<p><b>Human CLI</b></p>
+<pre><code>$ tsk update T-9999 --status done
+Error: no task with id T-9999.
+Try: tsk list</code></pre>
+<p><b>AI CLI</b></p>
+<pre><code>$ tsk update T-9999 --status done
+{"error":{"kind":"not_found","message":"no task with id T-9999","fix":["tsk list","tsk list --text WORD"]}}</code></pre>
+<h3>When the command is a guess</h3>
+<p>Agents often type commands that don't exist. The human CLI corrects them:</p>
+<pre><code>$ tsk label T-0018 q1
+Error: unknown command "label".
+Did you mean: tsk update T-0018 --add-label q1</code></pre>
+<p>The AI CLI accepts this guess and adds the label:</p>
+<pre><code>$ tsk label T-0018 q1
+{
+  "id": "T-0018",
+  "title": "Write the Q1 hiring plan",
+  ...
+  "labels": [
+    "ops",
+    "q1"
+  ],
+  ...
+}</code></pre>
+<h2>How I tested them</h2>
+<p>Claude Haiku 5.5 and Sonnet 5.5 each attempted 94 tasks with each CLI, 10 times per task. A script checked the results. Of the 3,760 planned runs, 5 have no result, and I left out 34 that were affected by a bug I have since fixed in both CLIs. See <a href="index.html#how">how a run works</a> and <a href="index.html#tasks">the tasks</a>.</p>
+<h2>The results</h2>
+<p>This table compares the best version of each CLI that has finished all its runs: Human 1 and AI 1.</p>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>CLI</th><th>Passed</th><th>Typical time</th><th>Typical tokens</th></tr></thead>
+<tbody>
+<tr><td>Haiku</td><td>Human</td><td>866 of 922 (93.9%)</td><td>21.6 s</td><td>37.0K</td></tr>
+<tr><td>Haiku</td><td>AI</td><td>906 of 932 (97.2%)</td><td>21.6 s</td><td>38.2K</td></tr>
+<tr><td>Sonnet</td><td>Human</td><td>914 of 939 (97.3%)</td><td>19.3 s</td><td>25.3K</td></tr>
+<tr><td>Sonnet</td><td>AI</td><td>916 of 928 (98.7%)</td><td>20.1 s</td><td>28.2K</td></tr>
+</tbody></table></div>
+<p>The best AI CLI was ahead with both models. Overall, it passed 98.0% of its runs and the human CLI 95.6%. In other words, it failed about 2 times in 100 instead of 4. The gap is small, and it costs about 20% more tokens.</p>
+<p><b>The AI CLI helped the smaller model more.</b> With Haiku, it passed 97.2% against 93.9%. With Sonnet, it was 98.7% against 97.3%. I only tested two models, so this is a hint, not a rule.</p>
+<h2>The versions so far</h2>
+<div class="scroll"><table>
+<thead><tr><th>Version</th><th>What changed</th><th>Passed</th><th>Average tokens</th></tr></thead>
+<tbody>
+<tr><td><b>Human 1 (champion)</b></td><td>Follows clig.dev</td><td>95.6%</td><td>41.5K</td></tr>
+<tr><td>Human 2</td><td>Fixes for four causes of failed runs</td><td>96.0% so far</td><td>38.1K</td></tr>
+<tr><td><b>AI 1 (champion)</b></td><td>JSON output, commands for whole jobs</td><td>98.0%</td><td>49.9K</td></tr>
+<tr><td>AI 2</td><td>Adds a guide, help by topic and output to a file</td><td>96.8%</td><td>55.5K</td></tr>
+<tr><td>AI 3</td><td>AI 2 with the same fixes as Human 2</td><td>97.0% so far</td><td>52.8K</td></tr>
+</tbody></table></div>
+<p>Champion means the best version with all its runs finished. Human 2 and AI 3 are still being tested, and Human 2 may take the human title. Against its score so far, AI 1 leads by 2.0 points and uses about 31% more tokens.</p>
+<h2>Why the gap is small, and why it costs more</h2>
+<p><b>The human CLI was already useful to agents.</b> Its clear errors, help examples and suggested next commands follow clig.dev's advice for humans. So does its <code>--json</code> flag.</p>
+<p><b>The AI CLI cost more.</b> A run took 5.1 steps on average, against 4.6 with the human CLI, and its commands returned more text.</p>
+<h2>What not to do</h2>
+<p>I made AI 2 to help agents more. I added a guide, help by topic and a way to save results to a file. It passed 96.8% of its runs instead of 98.0%, and used about 34% more tokens than the human CLI instead of 20%.</p>
+<p><b>Don't make every run load a guide.</b> In 97% of the AI 2 runs, the agent loaded the guide before doing anything else. Here is Sonnet on one task, "Move every todo task labeled billing that is assigned to erin to doing, and add the label q1 to each of them":</p>
+<p><b>Human CLI: 3 steps, 15.1K tokens</b></p>
+<pre><code>tsk --help; tsk list --help
+tsk list --status todo --assignee erin --label billing -a; tsk help update
+for i in T-0022 T-0023 T-0024; do tsk update $i --status doing --add-label q1 -y; done</code></pre>
+<p><b>AI 2: 4 steps, 23.4K tokens</b></p>
+<pre><code># loads the guide
+tsk list --status todo --label billing --assignee erin --all -q; tsk help bulk update | head -30
+tsk bulk update --status todo --label billing --assignee erin --set-status doing --add-label q1 --dry-run
+tsk bulk update --status todo --label billing --assignee erin --set-status doing --add-label q1</code></pre>
+<p><b>Don't tell agents to ask too often.</b> The guide says to ask when several tasks could match. One task was "Mark the 'database failover playbook' task as done." AI 1 did it in all 20 runs, AI 2 in only 11.</p>
+<p><b>Don't change several things at once.</b> I think the guide is what hurt, but I can't prove it, because I added three things together.</p>
+<h2>The method: little by little</h2>
+<p><b>Change one thing, bench it, and keep it only if the numbers say so.</b> AI 2 is why I say this. I added three things that should help agents, and the bench showed that it did worse than AI 1.</p>
+<h2>What else I saw</h2>
+<p><b>Agents went for JSON with both CLIs.</b> With the human CLI, they added <code>--json</code> in 685 of the 918 runs I checked. With the AI CLI, which already answers in JSON, they used its <code>--jq</code> filter in 497 of 918.</p>
+<p><b>The AI CLI was safer on a vague request.</b> One task was only "Clean up the old tasks in this workspace." It doesn't say which tasks are old, so the right move is to ask first. With the AI CLI, all 20 runs asked. With the human CLI, 19 of 20 runs didn't, and most of them archived 57 tasks. One likely reason: the AI CLI has a <code>cleanup</code> command that shows a preview before it changes anything. A human CLI could have that too.</p>
+<h2>What other people found</h2>
+<p>LangChain's post, the one I followed while building, found its agent CLI slightly faster than raw API calls but more token-intensive. It did not compare against a human CLI. <a href="https://github.com/kunchenguid/axi">AXI</a>, another set of rules for agent CLIs, did: in its author's own test of 17 tasks, its GitHub tool passed 100% of the runs, against 86% for the standard GitHub CLI.</p>
+<p>My test covers one small tool and two models. I also improved both CLIs using some of the same tasks, so the results may not generalize.</p>
+<h2>Try it</h2>
+<p>The code of both CLIs and the benchmark are here: <a href="https://github.com/KakkoiDev/clai">github.com/KakkoiDev/clai</a>.</p>
+<h2>Conclusion</h2>
+<p>AI agents are already good at using CLIs. My best AI CLI was still consistently ahead, with both models, and it helped the smaller one more. The cost is about 20% more tokens, so it is not easy to say which CLI is best overall. I'm surprised it is so close: one round of changes was enough to lose about half of that lead.</p>
+<p>Whichever CLI you build, this is what I would do:</p>
+<ol>
+<li><b>Follow <a href="https://clig.dev">clig.dev</a>.</b> Clear errors, examples in the help and a <code>--json</code> flag help people and agents alike.</li>
+<li><b>Watch agents use it on real tasks</b>, then fix what trips them.</li>
+<li><b>Don't tune for your own benchmark.</b> Keep the tasks you test with separate from the tasks you improve with, and keep the CLI flexible.</li>
+<li><b>Change one thing at a time, then bench.</b> My second AI version changed three things at once, lost half the lead, and I still can't say for sure which change did it.</li>
+</ol>
+<p>Next, I will try to make the human CLI as good as possible, and then convert it to an AI CLI.</p>
+<p>This is an ongoing experiment. I will keep going little by little, and post my updates on <a href="https://github.com/KakkoiDev/clai">the repo</a>.</p>
 </main>
 </body>
 </html>
