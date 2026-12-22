@@ -27,6 +27,7 @@ jobs:
       - run: python3 site/build.py
       - run: git diff --exit-code site/data.json
       - run: python3 site/test_final.py
+      - run: python3 site/test_article.py
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
