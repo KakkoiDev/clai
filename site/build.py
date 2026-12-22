@@ -2,9 +2,10 @@
 """Build site/data.json from the bench result files listed in site/sources.json.
 
 Keeps only the fields the page shows, and refuses to write if any kept value matches a pattern in BLOCK
-(local paths, internal names, credentials).
+(local paths, credentials) or a word in $SITE_PRIVATE_WORDS (comma-separated).
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 FIELDS = ('task', 'model', 'rep', 'ok', 'timed_out', 'wall_s', 'tool_calls', 'failed_calls', 'turns',
           'context_tokens', 'output_tokens', 'cost_usd')
-BLOCK = re.compile(r'/Users/|/home/|/private/|/tmp/|meetsmore|firstmate|treehouse|sk-ant-|ghp_|github_pat_|xox[bp]-', re.I)
+BLOCK = re.compile(r'/Users/|/home/|/private/|/tmp/|sk-ant-|ghp_|github_pat_|xox[bp]-', re.I)
 
 
 def arm(row):
@@ -57,6 +58,8 @@ def build(sources, tasks, prompts):
 
 def check(text):
     m = BLOCK.search(text)
+    for word in filter(None, os.environ.get('SITE_PRIVATE_WORDS', '').split(',')):
+        m = m or re.search(re.escape(word.strip()), text, re.I)
     if m:
         sys.exit(f'refusing to publish: {m.group(0)!r} at {text[max(0, m.start() - 60):m.end() + 60]!r}')
 

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,15 @@ class Build(unittest.TestCase):
         code, out, data = build([ROW | {'model': '/Users/someone/x'}])
         self.assertNotEqual(code, 0)
         self.assertIn('refusing to publish', out)
+        self.assertIsNone(data)
+
+    def test_refuses_the_private_words_it_is_given(self):
+        os.environ['SITE_PRIVATE_WORDS'] = 'acme corp,secretname'
+        try:
+            code, out, data = build([ROW | {'model': 'SecretName-1'}])
+        finally:
+            del os.environ['SITE_PRIVATE_WORDS']
+        self.assertNotEqual(code, 0)
         self.assertIsNone(data)
 
     def test_skips_harness_errors(self):
