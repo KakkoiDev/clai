@@ -17,8 +17,35 @@
 </header>
 
 <main>
+<section id="new-tasks">
+  <h2>Newest round: 30 new tasks, five CLIs (2026-12-23)</h2>
+  <p class="lede"><b>No CLI was shown to be more accurate than another.</b> The AI CLI with its guide read 45% more tokens and took 42% more turns than the human CLI.
+    Without the guide, the same AI CLI read 20% fewer tokens than with it.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>CLI</th><th>Passed</th><th>Rate</th><th>Haiku</th><th>Sonnet</th><th>Tokens read per run</th><th>Turns per run</th></tr></thead>
+    <tbody>
+      <tr><td>Human CLI</td><td class="num">298 of 300</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">23.1K</td><td class="num">4.6</td></tr>
+      <tr><td>AI CLI with its guide</td><td class="num">295 of 300</td><td class="num">98.3%</td><td class="num">99.3%</td><td class="num">97.3%</td><td class="num">33.4K</td><td class="num">6.5</td></tr>
+      <tr><td>AI CLI without the guide</td><td class="num">300 of 300</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">26.9K</td><td class="num">5.2</td></tr>
+      <tr><td>AXI version, TOON output</td><td class="num">291 of 300</td><td class="num">97.0%</td><td class="num">97.3%</td><td class="num">96.7%</td><td class="num">35.9K</td><td class="num">6.7</td></tr>
+      <tr><td>AXI version, JSON output</td><td class="num">288 of 300</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">36.0K</td><td class="num">6.5</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Why new tasks:</b> I improved both CLIs on the 94 tasks of the benches below. No CLI was changed because of these 30, so they show better what happens on work a CLI was not tuned for.</li>
+    <li><b>Accuracy:</b> the human CLI passed 1.0 point more than the AI CLI with its guide, which can be chance (95% range for the AI CLI: 4.0 points worse to 1.0 better).
+      A round this size often misses a true gap below about 6 points, so this does not prove that the CLIs are equal.</li>
+    <li><b>The tasks were easy:</b> 23 of the 30 tasks were passed in every run, and one task made 21 of the 28 failures.</li>
+    <li><b>Tokens and turns:</b> the extra cost of the AI CLI, and the saving without its guide, are clear (p &lt; 0.001, tasks compared). Loading the guide is itself a turn. Counted the way the benches below count steps, it made 26% more tool calls.</li>
+    <li><b>AXI:</b> the AI CLI changed to follow the <a href="https://github.com/kunchenguid/axi">AXI</a> rules. This is my own version, not a tool by the author of AXI. It showed no advantage over the AI CLI here.</li>
+  </ul>
+  <p class="note">Haiku 5.5 and Sonnet 5.5, 5 runs per task, model and CLI: 1,500 runs, all CLIs mixed in one session, on a board of about 650 tasks. Numbers are averages; a turn is one round of the model reading and answering.
+    After the round I found that my checkers had rejected 87 right answers. I corrected them and graded all saved runs again, with the same rules for every CLI.
+    The requests are not published, so that the tasks can be used again. Numbers of every run: <a href="https://github.com/KakkoiDev/clai/blob/main/results/new-tasks.jsonl">results/new-tasks.jsonl</a>.</p>
+</section>
+
 <section id="how">
-  <h2>How a run works</h2>
+  <h2>How a run works in the benches below</h2>
   <ol>
     <li>A fresh copy of a task board is written to an empty folder. The clock is frozen at Thursday 2026-12-17; the user is <code>alice</code>.</li>
     <li>One headless <code>claude -p</code> process gets one request in plain English and a shell with <code>tsk</code> on its PATH. Both CLIs are named <code>tsk</code>, so the model cannot tell which one it has.</li>
