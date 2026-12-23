@@ -32,7 +32,7 @@ CLAI_RUNS_DIR=/tmp/clai-runs bench/run.py --label pilot --arms human,agent --mod
 bench/report.py              # rewrites results/SUMMARY.md
 ```
 
-CLI iterations build to `bin/human-vN/tsk` and `bin/agent-vN/tsk` (`make human agent VERSION=v2`) and run with `--arms human=v2,agent=v2`. v1 is commit a0090ab; v2 is d8c96ca. `bench/rescore.py` re-applies changed checkers to stored runs.
+CLI iterations build to `bin/human-vN/tsk` and `bin/agent-vN/tsk` (`make human agent VERSION=v2`) and run with `--arms human=v2,agent=v2`. v1 is commit a0090ab; v2 is d8c96ca. These two are early builds: the site calls them drafts 1 and 2, and uses V1, V2 and V3 for the later versions it lists. `bench/rescore.py` re-applies changed checkers to stored runs.
 
 ## How a run works
 

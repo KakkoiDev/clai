@@ -46,7 +46,7 @@ def build(sources, tasks, prompts):
             row['level'] = level(r['task'])
             rows.append(row)
         benches.append({k: src[k] for k in ('id', 'title', 'about')} |
-                       {'prompts': src.get('prompts', {}), 'rows': rows})
+                       {'versions': src.get('versions', {}), 'prompts': src.get('prompts', {}), 'rows': rows})
     out = {'benches': benches, 'levels': tasks['levels'], 'tasks': {}}
     for b in benches:
         for r in b['rows']:

@@ -17,18 +17,35 @@
 </header>
 
 <main>
+<section id="versions">
+  <h2>Which versions you are looking at</h2>
+  <p class="lede"><b>The article uses V1, the best version of the AI CLI so far.</b> I keep experimenting with V2, V3 and later versions to find the best technology possible.</p>
+  <p>"Best" means on the 94 tasks I used to improve the CLIs: V1 passed 98.0% of its runs, V2 96.8%, V3 96.9%. The gaps are small, and the versions ran at different times, so the order could change on other tasks. V1 has not been tested on the 30 new tasks yet.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Version</th><th>What it is</th><th>Where it is shown</th></tr></thead>
+    <tbody>
+      <tr><td>Human CLI V1</td><td>Follows clig.dev (<a href="https://github.com/KakkoiDev/clai/tree/d07fd1c">code</a>)</td><td>The article ("Human 1"), both benches with 94 tasks</td></tr>
+      <tr><td>Human CLI V2</td><td>V1 with fixes for four causes of failed runs (<a href="https://github.com/KakkoiDev/clai/tree/d49aff8">code</a>)</td><td>Newest round</td></tr>
+      <tr><td><b>AI CLI V1</b></td><td>JSON output, commands for whole jobs (<a href="https://github.com/KakkoiDev/clai/tree/d07fd1c">code</a>)</td><td><b>The article ("AI 1")</b>, the "Final" bench</td></tr>
+      <tr><td>AI CLI V2</td><td>V1 with a guide, help by topic and output to a file (<a href="https://github.com/KakkoiDev/clai/tree/7f95a92">code</a>)</td><td>The "What not to do" bench</td></tr>
+      <tr><td>AI CLI V3</td><td>V2 with the same fixes as human CLI V2 (<a href="https://github.com/KakkoiDev/clai/tree/d49aff8">code</a>)</td><td>Newest round</td></tr>
+      <tr><td>Drafts 1 to 5</td><td>Both CLIs before V1</td><td>The older benches at the end of the list</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
 <section id="new-tasks">
-  <h2>Newest round: 30 new tasks, five CLIs (2026-12-23)</h2>
-  <p class="lede"><b>No CLI was shown to be more accurate than another.</b> The AI CLI with its guide read 45% more tokens and took 42% more turns than the human CLI.
+  <h2>Newest round: 30 new tasks, human CLI V2 against AI CLI V3 (2026-12-23)</h2>
+  <p class="lede"><b>No CLI was shown to be more accurate than another.</b> The AI CLI V3 with its guide read 45% more tokens and took 42% more turns than the human CLI V2.
     Without the guide, the same AI CLI read 20% fewer tokens than with it.</p>
   <div class="scroll"><table>
     <thead><tr><th>CLI</th><th>Passed</th><th>Rate</th><th>Haiku</th><th>Sonnet</th><th>Tokens read per run</th><th>Turns per run</th></tr></thead>
     <tbody>
-      <tr><td>Human CLI</td><td class="num">298 of 300</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">23.1K</td><td class="num">4.6</td></tr>
-      <tr><td>AI CLI with its guide</td><td class="num">295 of 300</td><td class="num">98.3%</td><td class="num">99.3%</td><td class="num">97.3%</td><td class="num">33.4K</td><td class="num">6.5</td></tr>
-      <tr><td>AI CLI without the guide</td><td class="num">300 of 300</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">26.9K</td><td class="num">5.2</td></tr>
-      <tr><td>AXI version, TOON output</td><td class="num">291 of 300</td><td class="num">97.0%</td><td class="num">97.3%</td><td class="num">96.7%</td><td class="num">35.9K</td><td class="num">6.7</td></tr>
-      <tr><td>AXI version, JSON output</td><td class="num">288 of 300</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">36.0K</td><td class="num">6.5</td></tr>
+      <tr><td>Human CLI V2</td><td class="num">298 of 300</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">99.3%</td><td class="num">23.1K</td><td class="num">4.6</td></tr>
+      <tr><td>AI CLI V3 with its guide</td><td class="num">295 of 300</td><td class="num">98.3%</td><td class="num">99.3%</td><td class="num">97.3%</td><td class="num">33.4K</td><td class="num">6.5</td></tr>
+      <tr><td>AI CLI V3 without the guide</td><td class="num">300 of 300</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">26.9K</td><td class="num">5.2</td></tr>
+      <tr><td>AI CLI V3 changed to AXI, TOON output</td><td class="num">291 of 300</td><td class="num">97.0%</td><td class="num">97.3%</td><td class="num">96.7%</td><td class="num">35.9K</td><td class="num">6.7</td></tr>
+      <tr><td>AI CLI V3 changed to AXI, JSON output</td><td class="num">288 of 300</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">96.0%</td><td class="num">36.0K</td><td class="num">6.5</td></tr>
     </tbody>
   </table></div>
   <ul>
@@ -37,7 +54,7 @@
       A round this size often misses a true gap below about 6 points, so this does not prove that the CLIs are equal.</li>
     <li><b>The tasks were easy:</b> 23 of the 30 tasks were passed in every run, and one task made 21 of the 28 failures.</li>
     <li><b>Tokens and turns:</b> the extra cost of the AI CLI, and the saving without its guide, are clear (p &lt; 0.001, tasks compared). Loading the guide is itself a turn. Counted the way the benches below count steps, it made 26% more tool calls.</li>
-    <li><b>AXI:</b> the AI CLI changed to follow the <a href="https://github.com/kunchenguid/axi">AXI</a> rules. This is my own version, not a tool by the author of AXI. It showed no advantage over the AI CLI here.</li>
+    <li><b>AXI:</b> the AI CLI V3 changed to follow the <a href="https://github.com/kunchenguid/axi">AXI</a> rules. This is my own version, not a tool by the author of AXI. It showed no advantage over the AI CLI here.</li>
   </ul>
   <p class="note">Haiku 5.5 and Sonnet 5.5, 5 runs per task, model and CLI: 1,500 runs, all CLIs mixed in one session, on a board of about 650 tasks. Numbers are averages; a turn is one round of the model reading and answering.
     After the round I found that my checkers had rejected 87 right answers. I corrected them and graded all saved runs again, with the same rules for every CLI.
@@ -49,7 +66,7 @@
   <ol>
     <li>A fresh copy of a task board is written to an empty folder. The clock is frozen at Thursday 2026-12-17; the user is <code>alice</code>.</li>
     <li>One headless <code>claude -p</code> process gets one request in plain English and a shell with <code>tsk</code> on its PATH. Both CLIs are named <code>tsk</code>, so the model cannot tell which one it has.</li>
-    <li>The system prompt is the same for both CLIs: use <code>tsk</code>, do not read or edit the task files directly. In the "What not to do" bench the AI CLI also comes with a skill.</li>
+    <li>The system prompt is the same for both CLIs: use <code>tsk</code>, do not read or edit the task files directly. In the "What not to do" bench the AI CLI V2 also comes with a skill.</li>
     <li>When the model stops (or after 7 minutes), a checker compares the task files before and after, and reads the final answer.</li>
     <li><b>Pass</b> means the board ended in exactly the expected state: every change the request asked for, and no other change. For questions, the answer must contain the right facts and the board must be untouched.</li>
   </ol>
@@ -77,12 +94,12 @@
   <p class="note">Under each rate: median time, steps and tokens per run. This table always shows the whole bench.</p>
 </section>
 
-<section>
+<section id="tasks-by-cli">
   <h2>Every task</h2>
   <div class="scroll"><table id="tasks">
     <thead>
       <tr><th rowspan="2">Task</th><th rowspan="2">What it tests, the request, and how to pass</th>
-        <th colspan="4" class="human">Human CLI</th><th colspan="4" class="ai">AI CLI</th></tr>
+        <th colspan="4" class="human"></th><th colspan="4" class="ai"></th></tr>
       <tr><th class="human">Pass</th><th class="human">Time</th><th class="human">Steps</th><th class="human">Tokens</th>
         <th class="ai">Pass</th><th class="ai">Time</th><th class="ai">Steps</th><th class="ai">Tokens</th></tr>
     </thead>

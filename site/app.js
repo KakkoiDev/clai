@@ -32,11 +32,18 @@ function fill(sel, values, labels, all) {
 
 function bench() { return DATA.benches.find((b) => b.id === $('#f-bench').value); }
 
+// 'Human CLI V1': the CLI with the version the chosen bench ran.
+const cliName = (c) => `${CLIS.find(([x]) => x === c)[1]} ${bench().versions[c]}`;
+
 const promptOf = (t) => bench().prompts[t] || DATA.tasks[t].prompt;
 
 function onBench() {
   const b = bench();
   $('#bench-about').textContent = b.about;
+  CLIS.forEach(([c]) => {
+    $(`#tasks th.${c}`).textContent = cliName(c);
+    $(`#f-cli option[value=${c}]`).textContent = cliName(c);
+  });
   const levels = LEVEL_ORDER.filter((l) => b.rows.some((r) => r.level === l));
   fill($('#f-level'), levels, null, 'all levels');
   const models = [...new Set(b.rows.map((r) => r.model))];
@@ -77,7 +84,7 @@ function renderLevels() {
   const line = (label, about, rs) => `<tr><td><b>${esc(label)}</b><span class="level">${esc(about)}</span></td>` +
     models.map((m) => CLIS.map(([c]) => cell(rs.filter((r) => r.model === m && r.cli === c))).join('')).join('') + '</tr>';
   $('#matrix thead').innerHTML = `<tr><th rowspan="2">Level</th>${models.map((m) => `<th colspan="2">${esc(m)}</th>`).join('')}</tr>` +
-    `<tr>${models.map(() => CLIS.map(([c, name]) => `<th class="${c}">${name}</th>`).join('')).join('')}</tr>`;
+    `<tr>${models.map(() => CLIS.map(([c]) => `<th class="${c}">${esc(cliName(c))}</th>`).join('')).join('')}</tr>`;
   $('#matrix tbody').innerHTML = line('All levels', '', b.rows) +
     levels.map((l) => line(l, DATA.levels[l] || '', b.rows.filter((r) => r.level === l))).join('');
 }
@@ -87,9 +94,9 @@ function render() {
   const cli = $('#f-cli').value;
   const shown = CLIS.filter(([c]) => !cli || c === cli);
   const lv = $('#f-level').value;
-  $('#summary').innerHTML = shown.map(([c, name]) => {
+  $('#summary').innerHTML = shown.map(([c]) => {
     const s = stats(rs.filter((r) => r.cli === c));
-    return `<div class="card ${c}"><h3>${name}</h3><dl>
+    return `<div class="card ${c}"><h3>${esc(cliName(c))}</h3><dl>
       <dt>Passed</dt><dd>${s.pass} of ${s.n} runs</dd>
       <dt>Timed out</dt><dd>${s.timeouts}</dd>
       <dt>Median time</dt><dd>${fmtS(s.time)}</dd>
@@ -128,7 +135,7 @@ function toggle(tr) {
   td.colSpan = tr.children.length;
   td.innerHTML = `<p><b>What it tests:</b> ${esc(info.about)}</p><p><b>Request:</b> ${esc(promptOf(t))}</p><p><b>To pass:</b> ${esc(info.judged)}</p>
     <table><thead><tr><th>CLI</th><th>Model</th><th>Rep</th><th>Result</th><th>Time</th><th>Steps</th><th>Failed steps</th><th>Tokens</th></tr></thead>
-    <tbody>${runs.map((r) => `<tr><td>${r.cli === 'ai' ? 'AI' : 'human'}</td><td>${esc(r.model)}</td><td>${r.rep}</td>
+    <tbody>${runs.map((r) => `<tr><td>${esc(cliName(r.cli))}</td><td>${esc(r.model)}</td><td>${r.rep}</td>
       <td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'pass' : r.timed_out ? 'timeout' : 'fail'}</td>
       <td class="num">${fmtS(r.wall_s)}</td><td class="num">${fmtN(r.tool_calls)}</td><td class="num">${fmtN(r.failed_calls)}</td>
       <td class="num">${fmtK(tokens(r))}</td></tr>`).join('')}</tbody></table>`;

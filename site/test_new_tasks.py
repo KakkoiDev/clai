@@ -13,7 +13,8 @@ SECTION = PAGE.split('<section id="new-tasks">')[-1].split('</section>')[0]
 TEXT = ' '.join(html.unescape(re.sub(r'<[^>]+>', '', SECTION)).split())
 FILE = (SITE.parent / 'results/new-tasks.jsonl').read_text()
 ROWS = [json.loads(line) for line in FILE.splitlines()]
-NAMES = {'human': 'Human CLI', 'ai': 'AI CLI with its guide', 'ai-noguide': 'AI CLI without the guide', 'axi': 'AXI version, TOON output', 'axi-json': 'AXI version, JSON output'}
+NAMES = {'human': 'Human CLI V2', 'ai': 'AI CLI V3 with its guide', 'ai-noguide': 'AI CLI V3 without the guide',
+         'axi': 'AI CLI V3 changed to AXI, TOON output', 'axi-json': 'AI CLI V3 changed to AXI, JSON output'}
 
 
 def of(arm, model=None):
@@ -37,7 +38,7 @@ class NewTasks(unittest.TestCase):
 
     def test_the_text_matches_the_runs(self):
         more = lambda a, b, key: abs(round(100 * (mean(a, key) / mean(b, key) - 1)))
-        self.assertIn(f"{more('ai', 'human', 'context_tokens')}% more tokens and took {more('ai', 'human', 'turns')}% more turns than the human CLI", TEXT)
+        self.assertIn(f"{more('ai', 'human', 'context_tokens')}% more tokens and took {more('ai', 'human', 'turns')}% more turns than the human CLI V2", TEXT)
         self.assertIn(f"it made {more('ai', 'human', 'tool_calls')}% more tool calls", TEXT)
         self.assertIn(f"{more('ai-noguide', 'ai', 'context_tokens')}% fewer tokens", TEXT)
         failed = Counter(r['task'] for r in ROWS if not r['ok'])
